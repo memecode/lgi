@@ -643,7 +643,7 @@ Gtk::gboolean IdleWrapper(Gtk::gpointer data)
 		// of us processing them here...
 		LMessageQue::MsgArray q = *Msgs;
 		Msgs->Empty();
-		MsgQue.Unlock();
+		MsgQue./Unlock();
 		
 		for (auto m : q)
 		{
@@ -714,8 +714,10 @@ bool LApp::Run(OnIdleProc IdleCallback, void *IdleParam)
 	}
 
 	if (!idle.d)
-	{
 		idle.d = d;
+
+	if (IdleCallback)
+	{
 		idle.cb = IdleCallback;
 		idle.param = IdleParam;
 	}

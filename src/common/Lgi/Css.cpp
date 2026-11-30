@@ -2716,6 +2716,25 @@ uint32_t LCss::Selector::GetSpecificity()
 			((uint32_t)s[0]);
 }
 
+static bool IsStatement(LCss::Selector *s)
+{
+	if (s->Style ||
+		!s->Parts.Length())
+		return false;
+
+	switch (s->Parts[0].Type)
+	{
+		case LCss::Selector::SelImport:
+		case LCss::Selector::SelList:
+		case LCss::Selector::SelFontFace:
+		case LCss::Selector::SelPage:
+		case LCss::Selector::SelKeyFrames:
+			return true;
+	}
+
+	return false;
+}
+
 bool LCss::Selector::ToString(LStream &p)
 {
 	// Output the selector parts...
@@ -2736,9 +2755,6 @@ bool LCss::Selector::ToString(LStream &p)
 			case SelClass:
 				p.Print(".%s", pt.Value.Get());
 				break;
-			case SelMedia:
-				p.Print("@%s", pt.Value.Get());
-				break;
 			case SelID:
 				p.Print("#%s", pt.Value.Get());
 				break;
@@ -2754,6 +2770,19 @@ bool LCss::Selector::ToString(LStream &p)
 			case CombAdjacent:
 				p.Print("+");
 				break;
+			case SelFontFace:
+			case SelPage:
+			case SelList:
+			case SelImport:
+			case SelKeyFrames:
+			case SelMedia:
+				p.Print("@%s", pt.Value.Get());
+				if (ValidStr(pt.Param.Get()))
+					p.Print(" %s", pt.Param.Get());
+				break;
+			case SelIgnored:
+			case SelNull:
+				break;
 			default:
 				LAssert(0);
 				break;
@@ -2761,7 +2790,12 @@ bool LCss::Selector::ToString(LStream &p)
 	}
 
 	// And now the rules...
-	p.Print(" {\n%s\n}\n", Style ? Style : "");
+	if (Style)
+		p.Print(" {\n%s\n}\n", Style);
+	else if (IsStatement(this))
+		p.Print(";\n");
+	else
+		p.Print(" {\n}\n");
 	
 	return true;
 }
@@ -2780,7 +2814,8 @@ bool LCss::Selector::Parse(const char *&s)
 		if (!*s)
 			break;
 		if (*s == '{' ||
-			*s == ',')
+			*s == ',' ||
+			*s == ';')
 		{
 			break;
 		}
@@ -2872,6 +2907,8 @@ bool LCss::Selector::Parse(const char *&s)
 			if (!Str)
 				return false;
 
+			n.Value.Reset(NewStr(Str.Get()));
+
 			if (!_stricmp(Str, "media"))
 				n.Type = SelMedia;
 			else if (!_stricmp(Str, "font-face"))
@@ -2888,6 +2925,7 @@ bool LCss::Selector::Parse(const char *&s)
 				n.Type = SelIgnored;
 			
 			SkipWhite(s);
+			const char *Content = s;
 			while (*s && !strchr(";{", *s))
 			{
 				if (*s == '(')
@@ -2923,6 +2961,8 @@ bool LCss::Selector::Parse(const char *&s)
 				else if (!stricmp(Str, "print"))
 					n.Media |= MediaPrint;
 			}
+			if (s > Content)
+				n.Param.Reset(NewStr(Content, s - Content));
 		}
 		else if (s[0] == '*')
 		{
@@ -3062,6 +3102,15 @@ void LCss::Store::SortStyles(LCss::SelArray &Styles)
 
 bool LCss::Store::ToString(LStream &p)
 {
+	// At-rule statements must be output before all rules...
+	for (unsigned n=0; n<Other.Length(); n++)
+	{
+		LCss::Selector *sel = Other[n];
+		if (IsStatement(sel) &&
+			!sel->ToString(p))
+			return false;
+	}
+
 	SelectorMap *Maps[] = {&TypeMap, &ClassMap, &IdMap, NULL};
 	for (int i=0; Maps[i]; i++)
 	{
@@ -3082,6 +3131,8 @@ bool LCss::Store::ToString(LStream &p)
 	for (unsigned n=0; n<Other.Length(); n++)
 	{
 		LCss::Selector *sel = Other[n];
+		if (IsStatement(sel))
+			continue;
 		if (!sel->ToString(p))
 			return false;
 	}
@@ -3238,6 +3289,17 @@ bool LCss::Store::Parse(const char *&c, int Depth)
 					}
 				}
 			}
+		}
+		else if (*c == ';')
+		{
+			// At-rule statement (`@import url(...) screen;`), no rule block...
+			c++;
+			for (int i=0; i<Selectors.Length(); i++)
+			{
+				auto &s = Selectors[i];
+				Other.Add(s.Release());
+			}
+			continue;
 		}
 		else
 		{
