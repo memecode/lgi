@@ -643,7 +643,7 @@ Gtk::gboolean IdleWrapper(Gtk::gpointer data)
 		// of us processing them here...
 		LMessageQue::MsgArray q = *Msgs;
 		Msgs->Empty();
-		MsgQue./Unlock();
+		MsgQue.Unlock();
 		
 		for (auto m : q)
 		{
