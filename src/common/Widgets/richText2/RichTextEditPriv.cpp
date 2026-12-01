@@ -2215,6 +2215,8 @@ bool LRichTextPriv::GetLineOfCursor(BlockCursor *Cursor, int &Line)
 	
 bool LRichTextPriv::Layout(LScrollBar *&ScrollY)
 {
+	PROFILE_SCOPE("Layout", (int)Blocks.Length());
+	LayoutPass++;
 	Flow f(this);
 	
 	ScrollLinePx = View->GetFont()->GetHeight();
@@ -3738,7 +3740,9 @@ bool LRichTextPriv::FromHtml(LHtmlElement *e, CreateContext &ctx, LCss *ParentSt
 				if (Style)
 				{
 					Style->TextDecoration(LCss::TextDecorUnderline);
-					Style->Color(LCss::ColorDef(LCss::ColorRgb, LColour::Blue.c32()));
+					// Keep a colour set by the stylesheet (e.g. a { color: red })
+					if (!Style->Color().IsValid())
+						Style->Color(LCss::ColorDef(LCss::ColorRgb, LColour::Blue.c32()));
 				}
 				break;
 			}

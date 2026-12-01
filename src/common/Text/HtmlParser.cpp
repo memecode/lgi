@@ -36,6 +36,7 @@ LHtmlElement *LHtmlParser::GetOpenTag(const char *Tag)
 {
 	if (Tag)
 	{
+		bool CrossedTable = false;
 		for (int i=(int)OpenTags.Length()-1; i>=0; i--)
 		{
 			LHtmlElement *t = OpenTags[i];
@@ -43,15 +44,16 @@ LHtmlElement *LHtmlParser::GetOpenTag(const char *Tag)
 			{
 				if (_stricmp(t->Tag, Tag) == 0)
 				{
+					// Inline tags don't close across an unclosed table, but
+					// block tags (e.g. blockquote) do, otherwise the following
+					// content ends up nested inside the unclosed table cell.
+					if (CrossedTable && !IsBlock(t->Display()))
+						return 0;
 					return t;
 				}
 
 				if (_stricmp(t->Tag, "table") == 0)
-				{
-					// stop looking... we don't close tags outside
-					// the table from inside.
-					break;
-				}				
+					CrossedTable = true;
 			}
 		}
 	}

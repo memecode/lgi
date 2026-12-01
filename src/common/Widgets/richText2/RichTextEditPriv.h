@@ -30,6 +30,7 @@
 #include "lgi/common/Emoji.h"
 #include "lgi/common/SpellCheck.h"
 #include "lgi/common/TableGrid.h"
+#include <map>
 
 namespace Rte2 {
 
@@ -54,6 +55,31 @@ namespace Rte2 {
 #define LOG_FN							LgiTrace
 #else
 #define LOG_FN							d->Log->Print
+#endif
+
+// Set to 1 to log how long paint, layout and table measurement take
+#define PROFILE_LAYOUT					0
+#if PROFILE_LAYOUT
+#include "lgi/common/CurrentTime.h"
+
+struct LayoutProfileScope
+{
+	const char *Name;
+	int Arg;
+	uint64_t Start;
+
+	LayoutProfileScope(const char *name, int arg) : Name(name), Arg(arg), Start(LCurrentTime())
+	{
+	}
+
+	~LayoutProfileScope()
+	{
+		LgiTrace("[profile] %s(%i) %llu ms\n", Name, Arg, (unsigned long long)(LCurrentTime() - Start));
+	}
+};
+#define PROFILE_SCOPE(name, arg)		LayoutProfileScope _profileScope(name, arg)
+#else
+#define PROFILE_SCOPE(name, arg)
 #endif
 
 #define TEXT_LINK						"Link"
@@ -1272,7 +1298,13 @@ public:
 		LRect CellEdges(TdBlock *td, int cellW);
 		void FillMetrics(TableGrid::Columns &cols, int avail, int depth);
 		TableGrid::MinMax MeasureColumns(int avail, int depth);
+		TableGrid::MinMax MeasureColumnsUncached(int avail, int depth);
 		TableGrid::MinMax MeasureBlock(Block *b, int depth, int avail);
+
+		// Results of MeasureColumns keyed by available width, valid for one layout pass.
+		// Without this, nested tables are measured again at every level of layout.
+		uint64_t MeasureCachePass = 0;
+		std::map<int, TableGrid::MinMax> MeasureCache;
 
 		#ifdef _DEBUG
 		void DumpNodes(LTreeItem *Ti);
@@ -1482,6 +1514,8 @@ public:
 		int *BlockIdx = NULL,
 		// Optional line index for the input Index.
 		int *LineCount = NULL);
+	// Incremented on each layout so cached table measurements from an earlier pass are discarded
+	uint64_t LayoutPass = 0;
 	bool Layout(LScrollBar *&ScrollY);
 	void OnStyleChange(LRichTextEdit::RectType t);
 	bool ChangeSelectionStyle(LCss *Style, bool Add);

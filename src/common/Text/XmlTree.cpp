@@ -1174,8 +1174,15 @@ void LXmlTag::ParseAttribute(LXmlTree *Tree, LXmlAlloc *Alloc, char *&t, bool &N
 		else
 		{
 			LgiTrace("%s:%i - Error tagname='%s'\n", _FL, Tag);
-			LAssert(0);
-			break;
+			if (TestFlag(Tree->d->Flags, GXT_STRICT))
+			{
+				LAssert(0);
+				break;
+			}
+
+			// Lenient: skip the unexpected character and keep reading the tag's attributes
+			t++;
+			continue;
 		}
 
 		// Skip white

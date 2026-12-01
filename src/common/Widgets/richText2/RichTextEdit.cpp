@@ -3057,6 +3057,7 @@ void LRichTextEdit::OnPaintLeftMargin(LSurface *pDC, LRect &r, LColour &colour)
 
 void LRichTextEdit::OnPaint(LSurface *pDC)
 {
+	PROFILE_SCOPE("OnPaint", 0);
 	LRect r = GetClient();
 	if (!r.Valid())
 		return;

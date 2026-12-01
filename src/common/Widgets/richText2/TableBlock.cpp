@@ -516,6 +516,7 @@ namespace Rte2
 
 	void LRichTextPriv::TableBlock::FillMetrics(TableGrid::Columns &cols, int avail, int depth)
 	{
+		PROFILE_SCOPE("FillMetrics", depth);
 		cols.Spacing = Spacing();
 
 		for (auto &tc : grid.Cells)
@@ -565,6 +566,26 @@ namespace Rte2
 
 	TableGrid::MinMax LRichTextPriv::TableBlock::MeasureColumns(int avail, int depth)
 	{
+		if (depth > 16)
+			return TableGrid::MinMax();
+
+		if (MeasureCachePass != d->LayoutPass)
+		{
+			MeasureCache.clear();
+			MeasureCachePass = d->LayoutPass;
+		}
+
+		auto it = MeasureCache.find(avail);
+		if (it != MeasureCache.end())
+			return it->second;
+
+		TableGrid::MinMax r = MeasureColumnsUncached(avail, depth);
+		MeasureCache[avail] = r;
+		return r;
+	}
+
+	TableGrid::MinMax LRichTextPriv::TableBlock::MeasureColumnsUncached(int avail, int depth)
+	{
 		TableGrid::MinMax r;
 		if (depth > 16)
 			return r;
@@ -596,6 +617,7 @@ namespace Rte2
 		if (!flow.d)
 			return false;
 
+		PROFILE_SCOPE("TableOnLayout", flow.X());
 		BuildGrid();
 
 		int n = grid.NCols;
@@ -662,6 +684,134 @@ namespace Rte2
 			LCss::Len h = rs ? rs->Height() : LCss::Len();
 			if (h && h.Type == LCss::LenPx)
 				rowMin[r] = MAX(rowMin[r], MAX((int)h.ToPx(avail, font), 0));
+		}
+
+		bool hasRowSpan = false;
+		for (auto &tc : grid.Cells)
+			hasRowSpan |= tc.RS > 1;
+
+		if (!hasRowSpan)
+		{
+			// No spanning cells, so each row's height only depends on the rows above it.
+			// Lay each cell out once at its final position, in row order.
+			int innerW = 0;
+			for (int c = 0; c < n; c++)
+				innerW += cw[c];
+
+			int SavedLeft = flow.Left;
+			int SavedRight = flow.Right;
+
+			flow.Left += margin.x1;
+			flow.Right -= margin.x2;
+			flow.CurY += margin.y1;
+
+			int x0 = flow.Left + border.x1 + padding.x1 + spacing;
+			int y0 = flow.CurY + border.y1 + padding.y1 + spacing;
+
+			Pos.x1 = flow.Left;
+			Pos.y1 = flow.CurY;
+
+			int cy = y0;
+			int innerH = 0;
+			for (int r = 0; r < rows; r++)
+			{
+				const auto &rowCells = grid.Rows[r].Cells;
+				int rh = 0;
+
+				// Lay out each cell at its top, measuring the content height.
+				for (int idx : rowCells)
+				{
+					auto &tc = grid.Cells[idx];
+					auto td = dynamic_cast<TdBlock*>(tc.Node);
+					if (!td)
+						continue;
+
+					int cellW = spacing * (tc.CS - 1);
+					int cx = x0;
+					for (int c = 0; c < tc.CS; c++)
+						cellW += cw[tc.Col + c];
+					for (int c = 0; c < tc.Col; c++)
+						cx += cw[c] + spacing;
+
+					LRect e = CellEdges(td, cellW);
+
+					td->Row = tc.Row;
+					td->Col = tc.Col;
+					td->CellBox.Set(cx, cy, cx + cellW - 1, cy + 1);
+
+					Flow cf(d);
+					cf.pDC = flow.pDC;
+					cf.Visible = flow.Visible;
+					cf.Left = cx + e.x1;
+					cf.Right = MAX(cf.Left, cx + cellW - 1 - e.x2);
+					cf.CurY = cy + e.y1;
+					td->OnLayout(cf);
+
+					int contentH = MAX(cf.CurY - (cy + e.y1), 0);
+					int h = contentH + e.y1 + e.y2;
+					h = MAX(h, e.y1 + e.y2 + font->GetHeight());
+
+					cellH[idx] = h;
+					rh = MAX(rh, h);
+				}
+
+				RowH[r] = MAX(MAX(rh, rowMin[r]), font->GetHeight());
+
+				// Now the row height is known: set each cell box and re-lay out
+				// vertically aligned cells shorter than the row at their offset.
+				for (int idx : rowCells)
+				{
+					auto &tc = grid.Cells[idx];
+					auto td = dynamic_cast<TdBlock*>(tc.Node);
+					if (!td)
+						continue;
+
+					int cellW = spacing * (tc.CS - 1);
+					int cx = x0;
+					for (int c = 0; c < tc.CS; c++)
+						cellW += cw[tc.Col + c];
+					for (int c = 0; c < tc.Col; c++)
+						cx += cw[c] + spacing;
+
+					td->CellBox.Set(cx, cy, cx + cellW - 1, cy + RowH[r] - 1);
+
+					int slack = MAX(RowH[r] - cellH[idx], 0);
+					int va = VAlignOf(td->GetStyle());
+					int dy = 0;
+					if (va == LCss::VerticalMiddle)
+						dy = slack / 2;
+					else if (va == LCss::VerticalBottom)
+						dy = slack;
+					if (!dy)
+						continue;
+
+					LRect e = CellEdges(td, cellW);
+
+					Flow cf(d);
+					cf.pDC = flow.pDC;
+					cf.Visible = flow.Visible;
+					cf.Left = cx + e.x1;
+					cf.Right = MAX(cf.Left, cx + cellW - 1 - e.x2);
+					cf.CurY = cy + e.y1 + dy;
+					td->OnLayout(cf);
+				}
+
+				innerH += RowH[r];
+				cy += RowH[r] + spacing;
+			}
+
+			Pos.x2 = x0 + innerW + spacing * (n - 1) + spacing + padding.x2 + border.x2 - 1;
+			Pos.y2 = y0 + innerH + spacing * (rows - 1) + spacing + padding.y2 + border.y2 - 1;
+
+			if (Pos.x2 < Pos.x1)
+				Pos.x2 = Pos.x1;
+			if (Pos.y2 < Pos.y1)
+				Pos.y2 = Pos.y1;
+
+			flow.CurY = Pos.y2 + 1 + margin.y2;
+			flow.Left = SavedLeft;
+			flow.Right = SavedRight;
+			return true;
 		}
 
 		Flow mf(d);

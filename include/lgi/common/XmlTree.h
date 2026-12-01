@@ -20,6 +20,8 @@
 #define GXT_NO_DOM							0x0010
 /// Don't print <?xml ... ?> header
 #define GXT_NO_HEADER						0x0020
+/// Runtime option: Assert and stop the tag on malformed attributes, instead of skipping the bad characters
+#define GXT_STRICT							0x0040
 
 class LXmlTree;
 class LXmlTreePrivate;
