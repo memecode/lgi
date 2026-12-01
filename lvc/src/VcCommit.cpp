@@ -188,6 +188,7 @@ void VcCommit::OnPaintColumn(LItem::ItemPaintCtx &Ctx, int i, LItemColumn *c)
 	{
 		if (profile)
 			profile->Segments++;
+		vec.ClearPath();
 		vec.MoveTo(px0, py0);
 		if (fabs(px0 - px1) < 0.5f)
 			vec.LineTo(px1, py1);

@@ -4926,8 +4926,10 @@ void VcFolder::FolderStatus(const char *uri, VcLeaf *Notify)
 	switch (GetType())
 	{
 		case VcSvn:
-		case VcHg:
 			Arg = "status";
+			break;
+		case VcHg:
+			Arg = d->Wnd()->GetCtrlValue(ID_UNTRACKED) ? "status -u" : "status";
 			break;
 		case VcCvs:
 			Arg = "status -l";
@@ -5057,7 +5059,7 @@ void VcFolder::ListWorkingFolder()
 			}
 			break;
 		case VcHg:
-			Arg.Printf("status -mard");
+			Arg.Printf("status -mard%s", Untracked ? "u" : "");
 			break;
 		default:
 			return;
