@@ -36,6 +36,7 @@ public:
 				if (auto item = new LListItem)
 				{
 					item->SetText(p.key);
+					item->User.Int = p.value->Remote;
 					lst->Insert(item);
 					item->Select(curBranch.Equals(p.key));
 				}
@@ -43,15 +44,14 @@ public:
 			
 			lst->Sort(0 /*column*/);
 			lst->ResizeColumnsToContent();
+			UpdateFilter();
 		}
 		else LAssert(0);
 		Default();
 	}
 	
-	void ParseBranches(LString &str)
+	void SyncBranches()
 	{
-		// Should be thread safe... as the LList control is thread safe...
-		
 		LHashTbl<ConstStrKey<char,false>, LListItem*> map;
 		LArray<LListItem*> all;
 		if (lst->GetAll(all))
@@ -60,25 +60,24 @@ public:
 				map.Add(i->GetText(), i);
 		}
 
-		auto lines = str.SplitDelimit("\n");
-		for (auto &ln: lines)
+		for (auto p: folder->GetBranchCache())
 		{
-			auto parts = ln.SplitDelimit();
-			auto branch = parts[0];
-			if (branch.Find("remotes/") == 0)
-				branch = branch(8, -1);
-			if (!map.Find(branch))
+			auto item = map.Find(p.key);
+			if (!item)
 			{
-				if (auto i = new LListItem(branch))
+				if ((item = new LListItem(p.key)))
 				{
-					map.Add(i->GetText(), i);
-					lst->Insert(i);
+					map.Add(item->GetText(), item);
+					lst->Insert(item);
 				}
 			}
+			if (item)
+				item->User.Int = p.value->Remote;
 		}
 
 		lst->Sort(0 /*column*/);
 		lst->ResizeColumnsToContent();
+		UpdateFilter();
 	}
 	
 	void UpdateFilter()
@@ -89,8 +88,11 @@ public:
 			for (auto i: all)
 			{
 				auto txt = i->GetText();
-				auto vis = filterStr ? Stristr(txt, filterStr.Get()) != nullptr : true;
+				auto vis = (!i->User.Int || GetCtrlValue(ID_SHOW_REMOTE) != 0) &&
+					(!filterStr || Stristr(txt, filterStr.Get()) != nullptr);
 				i->GetCss(true)->Display(vis ? LCss::DispBlock : LCss::DispNone);
+				if (!vis && i->Select())
+					i->Select(false);
 			}
 		}
 		
@@ -182,19 +184,22 @@ public:
 			}
 			case ID_SHOW_REMOTE:
 			{
+				UpdateFilter();
+				LView *edit;
+				if (GetViewById(ID_FILTER, edit))
+					edit->Focus(true);
+				if (!GetCtrlValue(ID_SHOW_REMOTE))
+					break;
+
 				if (auto params = new ParseParams([this](auto code, auto str)
 					{
 						if (code)
 							LgiTrace("%s:%i show remote failed: %i\n", _FL, code);
 						else
-							ParseBranches(str);
+							SyncBranches();
 					}))
 				{
-					folder->GetBranches(true, GetCtrlValue(ID_SHOW_REMOTE) != 0, params);
-					
-					LView *edit;
-					if (GetViewById(ID_FILTER, edit))
-						edit->Focus(true);
+					folder->GetBranches(true, true, params);
 				}
 				break;
 			}

@@ -3834,7 +3834,7 @@ void VcFolder::GetCommit(LString hash, std::function<void(TCommitInfo&)> callbac
 		}
 		case VcGit:
 		{
-			auto args = LString::Fmt("show %s", hash.Get());
+			auto args = LString::Fmt("show --no-patch %s", hash.Get());
 			ParseParams *p = new ParseParams;
 			p->Callback = [this, callback=std::move(callback)](auto code, auto str)
 				{
