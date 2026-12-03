@@ -386,7 +386,7 @@ public:
 				}
 			}
 			
-			LThreadEvent::WaitStatus s = Event.Wait(WaitLength);
+			auto s = Event.Wait(WaitLength);
 			if (s == LThreadEvent::WaitSignaled)
 			{
 				LArray<LMessage*> m;
