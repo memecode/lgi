@@ -2108,6 +2108,10 @@ public:
 										f->Checked(Checked ? 0 : 1);
 								}
 							}
+							else if (Col == COL_STATE)
+							{
+								Files->Sort(COL_STATE);
+							}
 						}
 						break;
 					}
