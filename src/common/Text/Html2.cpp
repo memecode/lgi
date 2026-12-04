@@ -638,9 +638,9 @@ class LNewFlow
 			width = intrinsicW;
 			height = intrinsicH;
 		}
-		else if (autoH && intrinsicW > 0)
+		else if (tag->Image && autoH && intrinsicW > 0)
 			height = (int)((double)width * intrinsicH / intrinsicW + 0.5);
-		else if (autoW && intrinsicH > 0)
+		else if (tag->Image && autoW && intrinsicH > 0)
 			width = (int)((double)height * intrinsicW / intrinsicH + 0.5);
 
 		auto minWidth = tag->MinWidth();
@@ -658,9 +658,9 @@ class LNewFlow
 		if (maxHeight)
 			constrainedHeight = MIN(constrainedHeight, maxHeight.ToPx(View.Y(), font));
 
-		if (constrainedWidth != width && autoH && intrinsicW > 0)
+		if (tag->Image && constrainedWidth != width && autoH && intrinsicW > 0)
 			constrainedHeight = (int)((double)constrainedWidth * intrinsicH / intrinsicW + 0.5);
-		else if (constrainedHeight != height && autoW && intrinsicH > 0)
+		else if (tag->Image && constrainedHeight != height && autoW && intrinsicH > 0)
 			constrainedWidth = (int)((double)constrainedHeight * intrinsicW / intrinsicH + 0.5);
 		if (maxHeight)
 			constrainedHeight = MIN(constrainedHeight, maxHeight.ToPx(View.Y(), font));

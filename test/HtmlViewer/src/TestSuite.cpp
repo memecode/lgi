@@ -1284,6 +1284,67 @@ public:
 	Html2::LTag *RootTag() { return Tag; }
 };
 
+static bool TestImageSizing()
+{
+	auto size = [](const char *style, bool loaded, LPoint &result)
+	{
+		TestIframeHtml html(0, 0, 0, 500, 500);
+		auto doc = LString::Fmt("<html><body><p style='height:55px'>"
+			"<img style='%s'></p></body></html>", style);
+		if (!html.Name(doc))
+			return false;
+		auto image = static_cast<Html2::LTag*>(FindTag(html.RootTag(), TAG_IMG));
+		if (!image)
+			return false;
+		if (loaded)
+		{
+			LAutoPtr<LSurface> surface(new LMemDC(_FL, 80, 40, CsBgrx32));
+			if (!surface || !(*surface)[0])
+				return false;
+			image->SetImage("test", surface);
+		}
+		html.Layout(true);
+		result = image->Size;
+		return true;
+	};
+
+	LPoint fallback, width, height, constrained, constrainedHeight, absolute;
+	LPoint explicitSize, loadedWidth, loadedHeight, loadedConstrained;
+	if (!size("", false, fallback) ||
+		!size("width:320px", false, width) ||
+		!size("height:80px", false, height) ||
+		!size("width:320px;max-width:160px", false, constrained) ||
+		!size("height:80px;max-height:40px", false, constrainedHeight) ||
+		!size("position:absolute;left:0;width:320px", false, absolute) ||
+		!size("width:100px;height:40px", false, explicitSize) ||
+		!size("width:320px", true, loadedWidth) ||
+		!size("height:80px", true, loadedHeight) ||
+		!size("width:320px;max-width:160px", true, loadedConstrained))
+		return false;
+
+	if (fallback.x <= 0 || fallback.y <= 0 ||
+		width.x != 320 || width.y != fallback.y ||
+		height.x != fallback.x || height.y != 80 ||
+		constrained.x != 160 || constrained.y != fallback.y ||
+		constrainedHeight.x != fallback.x || constrainedHeight.y != 40 ||
+		absolute.x != 320 || absolute.y != fallback.y ||
+		explicitSize.x != 100 || explicitSize.y != 40 ||
+		loadedWidth.x != 320 || loadedWidth.y != 160 ||
+		loadedHeight.x != 160 || loadedHeight.y != 80 ||
+		loadedConstrained.x != 160 || loadedConstrained.y != 80)
+	{
+		printf("Image sizing failed: fallback=%ix%i width=%ix%i height=%ix%i "
+			"constrained=%ix%i/%ix%i absolute=%ix%i explicit=%ix%i loaded=%ix%i/%ix%i/%ix%i\n",
+			fallback.x, fallback.y, width.x, width.y, height.x, height.y,
+			constrained.x, constrained.y, constrainedHeight.x, constrainedHeight.y,
+			absolute.x, absolute.y, explicitSize.x, explicitSize.y,
+			loadedWidth.x, loadedWidth.y, loadedHeight.x, loadedHeight.y,
+			loadedConstrained.x, loadedConstrained.y);
+		return false;
+	}
+	return true;
+}
+
 bool TestIframeLoadedContent()
 {
 	TestIframeEnv env;
@@ -2173,12 +2234,20 @@ int LgiMain(OsAppArguments &AppArgs)
 			return passed ? 0 : 1;
 		}
 
+		if (a.GetOption("test-image-sizing"))
+		{
+			bool passed = TestImageSizing();
+			printf("Image sizing: %s\n", passed ? "PASS" : "FAIL");
+			return passed ? 0 : 1;
+		}
+
 	    printf("Usage: %s [args]\n"
 	        "\n"
 	        "   -test-rounded-borders   Run the rounded borders test\n"
 	        "   -test-iframe-background Run the iframe body background test\n"
 	        "   -test-iframe-fallback   Run the iframe fallback content test\n"
 	        "   -test-iframe-loaded     Run the iframe loaded content test\n"
+	        "   -test-image-sizing      Check missing and loaded image dimensions\n"
 	        "   -test-fragment-scroll   Run the fragment navigation test\n"
 	        "   -test-formatted-content Check HTML and text export results\n"
 	        "   -test-zoom-opaque32     Check zooming opaque 32-bit images (GTK only)\n"

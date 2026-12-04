@@ -59,15 +59,7 @@ void LDocumentEnv::OnDone(LAutoPtr<LThreadJob> j)
 				View->OnContent(ld);
 				j.Release();
 			}
-			else
-			{
-				/*
-				LgiTrace("%s:%i - no view with Uid=%i in %i viewers:\n",
-					_FL, ld->UserUid, (int)Viewers.Length());
-				*/
-				for (auto v: Viewers)
-					LgiTrace("  viewer Uid=%i\n", v->GetDocumentUid());
-			}
+
 			Unlock();
 		}
 		else LgiTrace("%s:%i - failed to lock\n", _FL);
