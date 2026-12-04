@@ -41,7 +41,7 @@ void LWindow::BuildShortcuts(ShortcutMap &Map, LViewI *v)
 	}
 }
 
-void LWindow::MoveOnScreen()
+void LWindow::MoveOnScreen(bool resizeOversized)
 {
 	LRect p = GetPos();
 	LArray<LDisplayInfo*> Displays;
@@ -87,6 +87,14 @@ void LWindow::MoveOnScreen()
 
 	if (!Screen.Valid())
 		Screen.Set(0, 0, GdcD->X()-1, GdcD->Y()-1);
+
+	if (resizeOversized)
+	{
+		if (p.X() >= Screen.X())
+			p.x2 = p.x1 + MAX(1, Screen.X() * 4 / 5) - 1;
+		if (p.Y() >= Screen.Y())
+			p.y2 = p.y1 + MAX(1, Screen.Y() * 4 / 5) - 1;
+	}
 
 	if (p.x2 >= Screen.x2)
 		p.Offset(Screen.x2 - p.x2, 0);

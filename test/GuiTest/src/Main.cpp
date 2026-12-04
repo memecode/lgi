@@ -748,6 +748,46 @@ bool DbTesting()
 
 
 #ifdef __GTK_H__
+static bool TestMoveOnScreen()
+{
+	LArray<LDisplayInfo*> displays;
+	if (!LGetDisplays(displays) || !displays.Length())
+	{
+		printf("Move on screen: no displays\n");
+		displays.DeleteObjects();
+		return false;
+	}
+	LRect screen = displays[0]->r;
+	displays.DeleteObjects();
+	if (!screen.Valid() || screen.X() < 4 || screen.Y() < 4)
+		return false;
+
+	auto check = [&](int width, int height, bool resize, int expectedWidth, int expectedHeight)
+	{
+		LWindow window;
+		LRect pos(screen.x1, screen.y1, screen.x1 + width - 1, screen.y1 + height - 1);
+		window.SetPos(pos);
+		window.MoveOnScreen(resize);
+		auto result = window.GetPos();
+		if (result.X() != expectedWidth || result.Y() != expectedHeight ||
+			result.x1 < screen.x1 || result.y1 < screen.y1 ||
+			(resize && (result.x2 > screen.x2 || result.y2 > screen.y2)))
+		{
+			printf("Move on screen: %ix%i resize=%i gave %ix%i\n",
+				width, height, resize, result.X(), result.Y());
+			return false;
+		}
+		return true;
+	};
+
+	int halfWidth = screen.X() / 2, halfHeight = screen.Y() / 2;
+	return check(halfWidth, halfHeight, true, halfWidth, halfHeight) &&
+		check(screen.X(), halfHeight, false, screen.X(), halfHeight) &&
+		check(screen.X(), halfHeight, true, screen.X() * 4 / 5, halfHeight) &&
+		check(halfWidth, screen.Y(), true, halfWidth, screen.Y() * 4 / 5) &&
+		check(screen.X(), screen.Y(), true, screen.X() * 4 / 5, screen.Y() * 4 / 5);
+}
+
 static bool TestWindowGeometry()
 {
 	auto processEvents = []()
@@ -803,7 +843,7 @@ int LgiMain(OsAppArguments &AppArgs)
 		#ifdef __GTK_H__
 		if (a.GetOption("test-window-geometry"))
 		{
-			bool passed = TestWindowGeometry();
+			bool passed = TestWindowGeometry() && TestMoveOnScreen();
 			printf("Window geometry: %s\n", passed ? "PASS" : "FAIL");
 			return passed ? 0 : 1;
 		}

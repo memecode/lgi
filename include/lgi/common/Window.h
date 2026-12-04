@@ -177,8 +177,8 @@ public:
 	/// Raises the window to the top of the stack.
 	void Raise();
 
-	/// Moves a top level window on screen.
-	void MoveOnScreen();
+	/// Moves a top level window on screen, optionally reducing oversized dimensions to 80% of the display.
+	void MoveOnScreen(bool resizeOversized = false);
 	/// Moves a top level to the center of the screen
 	void MoveToCenter();
 	/// Moves a top level window to where the mouse is
