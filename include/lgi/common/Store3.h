@@ -367,9 +367,10 @@ public:
 	/// expires immediately after the function call.
 	virtual void SetContext(const char *file, int line) {}
 
-	/// Posts something to the GUI thread
+	/// Posts something to the GUI thread. Returns true if the event was queued;
+	/// this does not guarantee delivery if the receiver or store is closed.
 	/// \sa M_STORAGE_EVENT
-	virtual void Post(LDataStoreI *store, void *Param) {}
+	virtual bool Post(LDataStoreI *store, void *Param) { return false; }
 	/// \returns the system path
 	virtual bool GetSystemPath(int Folder, LVariant &Path) { return false; }
 	/// \returns the options object
