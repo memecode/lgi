@@ -334,16 +334,20 @@ struct LStore3SearchEvent
 	uint64_t SearchId = 0;
 	uint64_t Sequence = 0;
 	Type EventType = Type::Progress;
+	
 	/// Results only: store-owned objects, not ownership transferred to the receiver.
 	LArray<LDataI*> Items;
+	
 	/// Progress and completion counts; Total is -1 when unknown.
 	uint64_t Examined = 0;
 	uint64_t Matched = 0;
 	uint64_t Unavailable = 0;
 	int64_t Total = -1;
+	
 	/// Valid for Complete events: Store3Success, Store3Partial, Store3Cancelled,
 	/// or a failure status. Store3Delayed is not a terminal status.
 	Store3Status Outcome = Store3Error;
+	
 	/// Reason for partial coverage or failure, if any.
 	LString Detail;
 };
