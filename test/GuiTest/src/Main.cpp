@@ -747,11 +747,67 @@ bool DbTesting()
 }
 
 
+#ifdef __GTK_H__
+static bool TestWindowGeometry()
+{
+	auto processEvents = []()
+	{
+		for (int i = 0; i < 80; i++)
+		{
+			while (Gtk::gtk_events_pending())
+				Gtk::gtk_main_iteration_do(false);
+			LSleep(5);
+		}
+	};
+
+	LRect saved(100, 100, 499, 399);
+	for (int i = 0; i < 3; i++)
+	{
+		auto window = new LWindow;
+		window->SetPos(saved);
+		if (!window->Attach(nullptr))
+		{
+			delete window;
+			return false;
+		}
+		window->Visible(true);
+		processEvents();
+
+		if (i < 2)
+		{
+			int width = i == 0 ? 450 : 350;
+			int height = i == 0 ? 350 : 250;
+			Gtk::gtk_window_resize(GtkCast(window->WindowHandle(), gtk_window, GtkWindow), width, height);
+			processEvents();
+			saved.SetSize(width, height);
+		}
+		auto actual = window->GetPos();
+		delete window;
+		if (actual.X() != saved.X() || actual.Y() != saved.Y())
+		{
+			printf("Window geometry: expected %ix%i, got %ix%i\n",
+				saved.X(), saved.Y(), actual.X(), actual.Y());
+			return false;
+		}
+		saved = actual;
+	}
+	return true;
+}
+#endif
+
 int LgiMain(OsAppArguments &AppArgs)
 {
 	LApp a(AppArgs, "gui_test");
 	if (a.IsOk())
 	{
+		#ifdef __GTK_H__
+		if (a.GetOption("test-window-geometry"))
+		{
+			bool passed = TestWindowGeometry();
+			printf("Window geometry: %s\n", passed ? "PASS" : "FAIL");
+			return passed ? 0 : 1;
+		}
+		#endif
 		a.AppWnd = new App;
 		a.Run();
 	}

@@ -615,7 +615,9 @@ gboolean LWindow::GtkEvent(GtkWidget *widget, GdkEvent *event)
 		case GDK_CONFIGURE:
 		{
 			GdkEventConfigure *c = &event->configure;
-			Pos.Set(c->x, c->y, c->x+c->width-1, c->y+c->height-1);
+			gint width = 0, height = 0;
+			gtk_window_get_size(Wnd, &width, &height);
+			Pos.Set(c->x, c->y, c->x+width-1, c->y+height-1);
 			// printf("%s::GDK_CONFIGURE size=%s\n", GetClass(), Pos.GetStr());
 			OnPosChange();
 			return FALSE;
