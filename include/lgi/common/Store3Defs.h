@@ -68,7 +68,7 @@ inline const char *toString(Store3SystemFolder s)
 	return "#invalidStore3SystemFolder";
 }
 
-/// This defines the possible outcomes of calling a function.
+/// This defines the possible outcomes of a call or asynchronous operation.
 enum Store3Status
 {
 	// Open mail store specific:
@@ -84,7 +84,11 @@ enum Store3Status
 
 	// General:
 	//--------------------------------------------------------------------------------
-	/// The method failed and no action was taken.
+	/// An operation was cancelled before it completed.
+	Store3Cancelled = -5,
+	/// An operation could not complete its full scope; any results are incomplete.
+	Store3Partial = -6,
+	/// The method failed and no action was taken, or an async operation failed.
 	Store3Error = 0,
 	/// The method succeeded but the action was not completed immediately, notification
 	/// of the actions completion will come later via the callback interface.

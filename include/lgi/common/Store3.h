@@ -4,6 +4,7 @@
 #define _MAIL_STORE_H_
 
 #include <functional>
+#include <memory>
 #include "Mail.h"
 #include "Store3Defs.h"
 #undef GetObject
@@ -57,6 +58,9 @@ class LDataI;
 class LDataFolderI;
 class LDataStoreI;
 class LDataPropI;
+/// Immutable condition tree shared by search and filter conditions.
+/// Its definition and XML conversion are to be added separately.
+class LStore3Condition;
 typedef LAutoPtr<LStreamI> LAutoStreamI;
 LString::Array ParseIdList(const char *In);
 extern const char *Store3ItemTypeToMime(Store3ItemTypes type);
@@ -305,6 +309,45 @@ public:
 	virtual void OnCommand(const char *Name) {}
 };
 
+/// Search inputs; the condition tree is retained independently of the caller.
+/// The first implementation searches only data already available locally.
+struct LStore3SearchRequest
+{
+	/// Types to include; an empty list is invalid.
+	LArray<uint32_t> ItemTypes;
+	/// Required. The caller must not mutate the tree for the search's lifetime.
+	std::shared_ptr<const LStore3Condition> Conditions;
+	bool Recursive = false;
+};
+
+/// Callback data is valid only for the duration of OnSearchEvent. Copying an
+/// item pointer does not extend the lifetime of the store-owned object.
+struct LStore3SearchEvent
+{
+	enum class Type
+	{
+		Results,
+		Progress,
+		Complete
+	};
+
+	uint64_t SearchId = 0;
+	uint64_t Sequence = 0;
+	Type EventType = Type::Progress;
+	/// Results only: store-owned objects, not ownership transferred to the receiver.
+	LArray<LDataI*> Items;
+	/// Progress and completion counts; Total is -1 when unknown.
+	uint64_t Examined = 0;
+	uint64_t Matched = 0;
+	uint64_t Unavailable = 0;
+	int64_t Total = -1;
+	/// Valid for Complete events: Store3Success, Store3Partial, Store3Cancelled,
+	/// or a failure status. Store3Delayed is not a terminal status.
+	Store3Status Outcome = Store3Error;
+	/// Reason for partial coverage or failure, if any.
+	LString Detail;
+};
+
 #pragma warning(error:4263)
 
 /// Event callback interface. Calls to these methods may be in a worker
@@ -335,6 +378,9 @@ public:
 	virtual bool OnMove(LDataFolderI *new_parent, LDataFolderI *old_parent, LArray<LDataI*> &items) = 0;
 	/// When an item changes
 	virtual bool OnChange(LArray<LDataI*> &items, int FieldHint) = 0;
+	/// Search event; may be called on a worker thread. Copying an item pointer
+	/// does not extend its lifetime. See LDataStoreI::StartSearch.
+	virtual void OnSearchEvent(const LStore3SearchEvent &event) {}
 	/// Notifcation of property change
 	virtual void OnPropChange(LDataStoreI *Store, int Prop, LVariantType Type) {}
 	/// Get the logging stream
@@ -423,6 +469,26 @@ public:
 	
 	/// Get the root folder object
 	virtual LDataFolderI *GetRoot(bool create = false) = 0;
+
+	/// Start an asynchronous search. Call on the store-owning thread.
+	/// SearchId must be unique for the process and registered with the receiver
+	/// before this call; callbacks can arrive before it returns. Root belongs to
+	/// this store and must not be passed to a worker.
+	/// An accepted request is copied/retained and returns Store3Delayed. Events
+	/// for the search are serialized with increasing sequence numbers, ending in
+	/// exactly one Complete event. A failed start emits no events. The default
+	/// backend does not support search.
+	virtual Store3Status StartSearch(uint64_t SearchId, LDataFolderI *Root, const LStore3SearchRequest &Request)
+	{
+		return Store3NotImpl;
+	}
+
+	/// Request cancellation without blocking. Idempotent for accepted searches;
+	/// already queued results may still arrive before the Complete event.
+	virtual Store3Status CancelSearch(uint64_t SearchId)
+	{
+		return Store3NotImpl;
+	}
 	
 	/// Move objects into a different folder.
 	///
