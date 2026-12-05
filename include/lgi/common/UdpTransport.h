@@ -425,9 +425,9 @@ public:
 	static bool UnitTest_Receiver(LStream *log = nullptr)
 	{
 		bool loop = true, status = false;
-		auto startTs = LCurrentTime();
+		// auto startTs = LCurrentTime();
 		auto msg = UnitTestMsg();
-		auto sum = CheckSum((uint16_t*)msg.Get(), msg.Length());
+		// auto sum = CheckSum((uint16_t*)msg.Get(), msg.Length());
 		auto ips = GetInterfaceIPs();
 
 		LUdpTransport t(ips, LIpToInt(UNITTEST_MULTICAST), UNITTEST_PORT, log);

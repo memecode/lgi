@@ -3,7 +3,7 @@
 	archiveVersion = 1;
 	classes = {
 	};
-	objectVersion = 48;
+	objectVersion = 90;
 	objects = {
 
 /* Begin PBXBuildFile section */
@@ -57,14 +57,12 @@
 /* Begin PBXCopyFilesBuildPhase section */
 		34640D3212D5D8AB00B207F4 /* CopyFiles */ = {
 			isa = PBXCopyFilesBuildPhase;
-			buildActionMask = 2147483647;
 			dstPath = "";
-			dstSubfolderSpec = 10;
+			dstSubfolder = Frameworks;
 			files = (
 				34DB96462BA5061E0058A51D /* libssh.4.9.6.dylib in CopyFiles */,
 				34C032BE2319CEF200470DF2 /* LgiCocoa.framework in CopyFiles */,
 			);
-			runOnlyForDeploymentPostprocessing = 0;
 		};
 /* End PBXCopyFilesBuildPhase section */
 
@@ -109,13 +107,11 @@
 /* Begin PBXFrameworksBuildPhase section */
 		8D0C4E910486CD37000505A6 /* Frameworks */ = {
 			isa = PBXFrameworksBuildPhase;
-			buildActionMask = 2147483647;
 			files = (
 				34C032BB2319CE8C00470DF2 /* LgiCocoa.framework in Frameworks */,
 				34C032B32319CDE900470DF2 /* Cocoa.framework in Frameworks */,
 				346F5AC72BA507C000D64829 /* libssh.4.9.6.dylib in Frameworks */,
 			);
-			runOnlyForDeploymentPostprocessing = 0;
 		};
 /* End PBXFrameworksBuildPhase section */
 
@@ -268,7 +264,6 @@
 				LastUpgradeCheck = 0940;
 			};
 			buildConfigurationList = C0E91AC908A95435008D54AB /* Build configuration list for PBXProject "LvcCocoa" */;
-			compatibilityVersion = "Xcode 8.0";
 			developmentRegion = en;
 			hasScannedForEncodings = 1;
 			knownRegions = (
@@ -276,6 +271,7 @@
 				Base,
 			);
 			mainGroup = 20286C29FDCF999611CA2CEA /* i.Hex */;
+			preferredProjectObjectVersion = 90;
 			projectDirPath = "";
 			projectReferences = (
 				{
@@ -303,7 +299,6 @@
 /* Begin PBXResourcesBuildPhase section */
 		8D0C4E8C0486CD37000505A6 /* Resources */ = {
 			isa = PBXResourcesBuildPhase;
-			buildActionMask = 2147483647;
 			files = (
 				3457FE522081CC4800014BE4 /* Lvc.lr8 in Resources */,
 				34E1910C20B1898E00005243 /* image-list.png in Resources */,
@@ -311,51 +306,36 @@
 				3448F8C62081D2500038AE76 /* mac-icon.icns in Resources */,
 				3465A7E32B2AB1BF00084F66 /* PostBuildStep.py in Resources */,
 			);
-			runOnlyForDeploymentPostprocessing = 0;
 		};
 /* End PBXResourcesBuildPhase section */
 
 /* Begin PBXShellScriptBuildPhase section */
 		3465A7C82B2AB1A600084F66 /* ShellScript */ = {
 			isa = PBXShellScriptBuildPhase;
-			buildActionMask = 2147483647;
-			files = (
-			);
-			inputFileListPaths = (
-			);
-			inputPaths = (
-			);
-			outputFileListPaths = (
-			);
-			outputPaths = (
-			);
-			runOnlyForDeploymentPostprocessing = 0;
 			shellPath = /bin/sh;
-			shellScript = "# Type a script or drag a script file from your workspace to insert its path.\npython3 ${PROJECT_DIR}/PostBuildStep.py ${BUILT_PRODUCTS_DIR}/${FRAMEWORKS_FOLDER_PATH}\n";
+			shellScript = (
+				"# Type a script or drag a script file from your workspace to insert its path.",
+				"python3 ${PROJECT_DIR}/PostBuildStep.py ${BUILT_PRODUCTS_DIR}/${FRAMEWORKS_FOLDER_PATH}",
+				"",
+			);
 		};
 		347D148F252D51F300422DA9 /* ShellScript */ = {
 			isa = PBXShellScriptBuildPhase;
-			buildActionMask = 2147483647;
-			files = (
-			);
-			inputFileListPaths = (
-			);
-			inputPaths = (
-			);
-			outputFileListPaths = (
-			);
-			outputPaths = (
-			);
-			runOnlyForDeploymentPostprocessing = 0;
 			shellPath = /bin/sh;
-			shellScript = "# Type a script or drag a script file from your workspace to insert its path.\nexport FW=${CONFIGURATION_BUILD_DIR}/${FRAMEWORKS_FOLDER_PATH}\necho fw=${FW}\nrm -f ${FW}/libssh.4.dylib\nln -s ./libssh.4.7.2.dylib ${FW}/libssh.4.dylib\n";
+			shellScript = (
+				"# Type a script or drag a script file from your workspace to insert its path.",
+				"export FW=${CONFIGURATION_BUILD_DIR}/${FRAMEWORKS_FOLDER_PATH}",
+				"echo fw=${FW}",
+				"rm -f ${FW}/libssh.4.dylib",
+				"ln -s ./libssh.4.7.2.dylib ${FW}/libssh.4.dylib",
+				"",
+			);
 		};
 /* End PBXShellScriptBuildPhase section */
 
 /* Begin PBXSourcesBuildPhase section */
 		8D0C4E8F0486CD37000505A6 /* Sources */ = {
 			isa = PBXSourcesBuildPhase;
-			buildActionMask = 2147483647;
 			files = (
 				347D1489252D453300422DA9 /* DeEscape.cpp in Sources */,
 				3457FE502081CBE500014BE4 /* SubProcess.cpp in Sources */,
@@ -376,7 +356,6 @@
 				3449AB5828B96C8A00F8AAD4 /* SshConnection.cpp in Sources */,
 				3457FE4B2081CB3D00014BE4 /* Main.cpp in Sources */,
 			);
-			runOnlyForDeploymentPostprocessing = 0;
 		};
 /* End PBXSourcesBuildPhase section */
 
@@ -400,7 +379,7 @@
 /* End PBXVariantGroup section */
 
 /* Begin XCBuildConfiguration section */
-		C0E91AC608A95435008D54AB /* Debug */ = {
+		C0E91AC608A95435008D54AB /* Debug configuration for PBXNativeTarget "Lvc" */ = {
 			isa = XCBuildConfiguration;
 			buildSettings = {
 				CLANG_CXX_LANGUAGE_STANDARD = "c++14";
@@ -435,7 +414,7 @@
 			};
 			name = Debug;
 		};
-		C0E91AC708A95435008D54AB /* Release */ = {
+		C0E91AC708A95435008D54AB /* Release configuration for PBXNativeTarget "Lvc" */ = {
 			isa = XCBuildConfiguration;
 			buildSettings = {
 				CLANG_CXX_LANGUAGE_STANDARD = "c++14";
@@ -469,7 +448,7 @@
 			};
 			name = Release;
 		};
-		C0E91ACA08A95435008D54AB /* Debug */ = {
+		C0E91ACA08A95435008D54AB /* Debug configuration for PBXProject "LvcCocoa" */ = {
 			isa = XCBuildConfiguration;
 			buildSettings = {
 				ALWAYS_SEARCH_USER_PATHS = NO;
@@ -516,7 +495,7 @@
 			};
 			name = Debug;
 		};
-		C0E91ACB08A95435008D54AB /* Release */ = {
+		C0E91ACB08A95435008D54AB /* Release configuration for PBXProject "LvcCocoa" */ = {
 			isa = XCBuildConfiguration;
 			buildSettings = {
 				ALWAYS_SEARCH_USER_PATHS = NO;
@@ -566,19 +545,17 @@
 		C0E91AC508A95435008D54AB /* Build configuration list for PBXNativeTarget "Lvc" */ = {
 			isa = XCConfigurationList;
 			buildConfigurations = (
-				C0E91AC608A95435008D54AB /* Debug */,
-				C0E91AC708A95435008D54AB /* Release */,
+				C0E91AC608A95435008D54AB /* Debug configuration for PBXNativeTarget "Lvc" */,
+				C0E91AC708A95435008D54AB /* Release configuration for PBXNativeTarget "Lvc" */,
 			);
-			defaultConfigurationIsVisible = 0;
 			defaultConfigurationName = Release;
 		};
 		C0E91AC908A95435008D54AB /* Build configuration list for PBXProject "LvcCocoa" */ = {
 			isa = XCConfigurationList;
 			buildConfigurations = (
-				C0E91ACA08A95435008D54AB /* Debug */,
-				C0E91ACB08A95435008D54AB /* Release */,
+				C0E91ACA08A95435008D54AB /* Debug configuration for PBXProject "LvcCocoa" */,
+				C0E91ACB08A95435008D54AB /* Release configuration for PBXProject "LvcCocoa" */,
 			);
-			defaultConfigurationIsVisible = 0;
 			defaultConfigurationName = Release;
 		};
 /* End XCConfigurationList section */

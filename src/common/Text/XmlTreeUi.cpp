@@ -370,8 +370,6 @@ bool LXmlTreeUi::Convert(LDom *Tag, LViewI *Ui, bool ToUI)
 				}
 				else
 				{
-					bool debug = m->Id == 1200;
-					
 					if (auto c = Ui->FindControl(m->Id))
 					{
 						int Type = m->Hint ? m->Hint : GetCtrlType(c);

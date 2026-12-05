@@ -23,17 +23,7 @@
 #endif
 
 // Size of extra pixels, beyond the size of the text itself.
-LPoint LButton::Overhead =
-    LPoint(
-        // Extra width needed
-        #if defined(MAC) && !defined(LGI_SDL)
-        24,
-        #else
-        16,
-        #endif
-        // Extra height needed
-        6
-    );
+LPoint LButton::Overhead(12, 6);
 
 enum ImageLoadState
 {

@@ -2730,6 +2730,8 @@ static bool IsStatement(LCss::Selector *s)
 		case LCss::Selector::SelPage:
 		case LCss::Selector::SelKeyFrames:
 			return true;
+		default:
+			break;
 	}
 
 	return false;

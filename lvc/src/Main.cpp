@@ -117,7 +117,7 @@ AppPriv::TSshConn *AppPriv::GetConn(LSsh::THostInfo *conn)
 		
 	if (!res)
 	{	
-		if (res = new TSshConn)
+		if ((res = new TSshConn))
 		{
 			res->info = *conn;
 			sshConnections.Add(res);
@@ -206,7 +206,7 @@ AppPriv::AppPriv() :
 			
 		if (auto threadObj = conn->events.Find(threadId))
 		{
-			printf("sshConn %i: waiting on %p...\n", threadId, &threadObj->event);
+			printf("sshConn " LPrintfThreadId ": waiting on %p...\n", threadId, &threadObj->event);
 			LThreadEvent::WaitStatus res;
 			while (!threadObj->cancel || !threadObj->cancel->IsCancelled())
 			{
@@ -214,7 +214,7 @@ AppPriv::AppPriv() :
 				if (res != LThreadEvent::WaitStatus::WaitTimeout)
 					break;
 			}			
-			printf("sshConn %i: wait %p = %i.\n", threadId, &threadObj->event, res);
+			printf("sshConn " LPrintfThreadId ": wait %p = %i.\n", threadId, &threadObj->event, res);
 		}
 		else
 		{
@@ -872,7 +872,7 @@ public:
 			Scroll->ScrollTo();
 	}
 
-	bool OnKey(LKey &k)
+	bool OnKey(LKey &k) override
 	{
 		switch (k.c16)
 		{
@@ -2127,7 +2127,7 @@ public:
 			}
 			case IDC_TREE:
 			{
-				switch (n.Type)
+				switch ((int)n.Type)
 				{
 					case LNotifyContainerClick:
 					{
@@ -2167,14 +2167,14 @@ public:
 						}
 						break;
 					}
-					case (LNotifyType)LvcCommandStart:
+					case LvcCommandStart:
 					{
 						SetCtrlEnabled(ID_PUSH, false);
 						SetCtrlEnabled(ID_PULL, false);
 						SetCtrlEnabled(ID_PULL_ALL, false);
 						break;
 					}
-					case (LNotifyType)LvcCommandEnd:
+					case LvcCommandEnd:
 					{
 						SetCtrlEnabled(ID_PUSH, true);
 						SetCtrlEnabled(ID_PULL, true);
