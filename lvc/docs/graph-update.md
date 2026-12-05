@@ -42,7 +42,7 @@ Colours are resolved in `VcFolder::AssignColours()` once the lanes are known: ea
 Because the vector backend requires a premultiplied BGRA32 target, we draw directly onto the painting surface (`Ctx.pDC`, a cairo `LScreenDC`) using its vector context, with coordinates offset to the row origin, rather than through an intermediate `LMemDC` (which was not premultiplied).
 
 ### Column sizing
-`LinkParents()` records the peak lane count (`GraphLanes`), and `GraphColumnWidth()` sizes the column from the pitch/inset used by the renderer, capped at 15em of the list font. Lanes beyond the column are clipped; users can widen the column manually to see them. `ResizeColumnsToContent()` cannot measure a drawn column, so `ApplyGraphColumnWidth()` re-applies the automatic width after content resizing (in `OnSelectUpdateItems` and `ShowLog`).
+`LinkParents()` records the peak lane count (`GraphLanes`), and `GraphColumnWidth()` sizes the column from the pitch/inset used by the renderer, capped at 15em of the list font. Graph geometry uses the same logical coordinates as the list rather than scaling by the screen's physical DPI; the platform handles display scaling. Lanes beyond the column are clipped; users can widen the column manually to see them. `ResizeColumnsToContent()` cannot measure a drawn column, so `ApplyGraphColumnWidth()` re-applies the automatic width after content resizing (in `OnSelectUpdateItems` and `ShowLog`).
 
 ## Performance diagnostics
 
@@ -144,4 +144,3 @@ history-filter-dependent fetch behavior, pull HEAD invalidation, and refresh
 after merge or branch-query failures. Link it against
 the Lvc objects except `LgiMain.o` and the normal application libraries. The GTK
 build requires a display but does not open a window.
-

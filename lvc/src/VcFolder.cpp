@@ -1,5 +1,6 @@
 #include "Lvc.h"
 #include "GraphProfile.h"
+#include "GraphGeometry.h"
 
 #include <cstdarg>
 #include <cstdio>
@@ -1050,12 +1051,7 @@ int DefaultFieldWidth(CommitField fld)
 
 int VcFolder::GraphColumnWidth(int graphLanes, LList *lst)
 {
-	// Matches the pitch/inset used by VcCommit::OnPaintColumn
-	const int pitch = 14;
-	const int inset = pitch * 45 / 100; // matches inset = pitch * 0.45
-	int w = pitch * graphLanes + inset * 2;
-	if (w < pitch + inset * 2)
-		w = pitch + inset * 2;
+	int w = GraphGeometry::ColumnWidth(graphLanes);
 	int maxWidth = LCss::Len(LCss::LenEm, 15).ToPx(lst->X(), lst->GetFont());
 	return MIN(w, maxWidth);
 }

@@ -1,5 +1,6 @@
 #include "Lvc.h"
 #include "GraphProfile.h"
+#include "GraphGeometry.h"
 #include "lgi/common/ClipBoard.h"
 #include "lgi/common/Path.h"
 #include "lgi/common/HashTable.h"
@@ -164,24 +165,15 @@ void VcCommit::OnPaintColumn(LItem::ItemPaintCtx &Ctx, int i, LItemColumn *c)
 	if (Folder->Log.IdxCheck(Idx + 1))
 		Next = Folder->Log[Idx + 1];
 
-	float dpi = Ctx.pDC->GetDpi().x;
-	if (dpi <= 0)
-		dpi = 96;
-	dpi /= 96.0f;
-
-	float pitch = 14.0f * dpi;
-	float inset = pitch * 0.45f;
 	float midY = y0 + (float)H / 2.0f;
 	float top = y0;
 	float bot = y0 + (float)H;
-	float r = pitch * 0.34f;
-	float sw = pitch * 0.07f;
-	if (sw < 1.0f)
-		sw = 1.0f;
+	float r = GraphGeometry::NodeRadius;
+	float sw = GraphGeometry::StrokeWidth;
 
 	auto laneX = [&](int lane) -> float
 	{
-		return x0 + inset + (float)lane * pitch + pitch * 0.5f;
+		return x0 + GraphGeometry::LaneCenter(lane);
 	};
 
 	auto segment = [&](float px0, float py0, float px1, float py1, LColour col)

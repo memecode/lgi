@@ -109,3 +109,6 @@ else()
 endif()
 
 set_target_properties(Lvc PROPERTIES EXCLUDE_FROM_ALL TRUE)
+
+add_executable(LvcGraphGeometryTest tests/GraphGeometry.cpp)
+set_target_properties(LvcGraphGeometryTest PROPERTIES EXCLUDE_FROM_ALL TRUE)
