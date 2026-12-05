@@ -886,6 +886,7 @@ int LSocket::Open(const char *HostAddr, int Port)
 			{
 				// Try to connect...
 				auto ts1 = LCurrentTime();
+				(void)ts1;
 				if (calls == 0 || IsWritable(500))
 				{
 					LOG_INDENT("%s:%i," LPrintSock " - calling connect\n", _FUNC, d->Socket);
@@ -919,7 +920,6 @@ int LSocket::Open(const char *HostAddr, int Port)
 				{
 					err = -1;
 				}
-				auto ts2 = LCurrentTime();
 				calls++;
 
 				if (!err)
@@ -1564,7 +1564,6 @@ void InetGetField(	const char *start,
 {
 	LAssert(start != nullptr);
 	const char *s = start, *e = start;
-	static const char *WhiteSpace = " \r\t\n";
 	LArray<LRange> parts;
 	size_t totalLen = 0;
 
@@ -2407,24 +2406,23 @@ struct LHostnameAsyncPriv
 								ERR("%s:%i - not a response\n", _FL)
 							auto questions = buf.r16();
 							auto answers = buf.r16();
-							auto auth_rec = buf.r16();
-							auto add_rec = buf.r16();
+							buf.r16();
+							buf.r16();
 							LString q;
 							for (int i=0; i<questions; i++)
 							{
 								// printf("read q:\n");
 								q = buf.readStr(buf.p);
-								QTypes type = (QTypes) buf.r16();
-								QClasses cls = (QClasses) buf.r16();
-								// printf("got q: '%s' %i,%i\n", q.Get(), type, cls);
+								buf.r16();
+								buf.r16();
 							}
 							for (int i=0; i<answers; i++)
 							{
 								// printf("read a:\n");
 								auto aName = buf.readStr(buf.p);
 								QTypes type = (QTypes) buf.r16();
-								QClasses cls = (QClasses) buf.r16();
-								auto ttl = buf.r32();
+								buf.r16();
+								buf.r32();
 								auto len = buf.r16();
 								if (type == QT_A)
 								{
@@ -2432,10 +2430,6 @@ struct LHostnameAsyncPriv
 									{
 										result_name = aName;
 										result_ip4 = buf.r32();
-										/*
-										printf("a='%s' ip=%s type=%i cls=%i\n",
-											aName.Get(), LIpToStr(result_ip4).Get(), type, cls);
-										*/
 									}
 									else ERR("%s:%i - invalid A record len: %i\n", _FL, len);
 								}
@@ -2478,8 +2472,7 @@ struct LHostnameAsyncPriv
 						buf.w16(0); // Z: cannot handle DNSSEC
 						buf.w16(0); // data len?
 						
-						auto wr = sock.WriteUdp(buf.msg, (int)buf.size(), 0, dnsServer, DNS_PORT);
-						// printf("dns write=%i\n", wr);
+						sock.WriteUdp(buf.msg, (int)buf.size(), 0, dnsServer, DNS_PORT);
 					}
 				}
 				catch (...)

@@ -53,10 +53,10 @@ public:
 	LToolTabBar(int Id = -1);
 	~LToolTabBar();
 
-	const char *GetClass() { return "LToolTabBar"; }
+	const char *GetClass() override { return "LToolTabBar"; }
 
-	int64 Value();
-	void Value(int64 i);
+	int64 Value() override;
+	void Value(int64 i) override;
 
 	bool IsOk();
 
@@ -65,15 +65,15 @@ public:
 	bool HasBorder() { return Border; }
 	void HasBorder(bool b) { Border = b; }
 
-	bool Pour(LRegion &r);
+	bool Pour(LRegion &r) override;
 
-	void OnButtonClick(LToolButton *Btn);
+	void OnButtonClick(LToolButton *Btn) override;
 	void OnChange(LToolButton *Btn);
-	void OnPaint(LSurface *pDC);
-	void OnCreate();
-	void OnMouseClick(LMouse &m);
+	void OnPaint(LSurface *pDC) override;
+	void OnCreate() override;
+	void OnMouseClick(LMouse &m) override;
 	int OnNotify(LViewI *c, const LNotification &n) override;
-	void OnPosChange();
+	void OnPosChange() override;
 };
 
 #endif
