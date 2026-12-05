@@ -4,21 +4,19 @@ class LPrintDCPrivate
 {
 public:
 	int x = 0, y = 0;
-	LPoint Dpi;
-	bool PageOpen = false;
-	bool DocOpen = false;
-	CGContextRef Ctx = nullptr;
-	LString PrintJobName;
-	LString PrinterName;
-
 };
 
 LPrintDC::LPrintDC(void *Handle, const char *PrintJobName, const char *PrinterName) :
 	LScreenDC((LPrintDcParams*)Handle)
 {
 	d = new LPrintDCPrivate;
-	d->PrintJobName = PrintJobName;
-	d->PrinterName = PrinterName;
+	#if LGI_COCOA
+	if (auto params = static_cast<LPrintDcParams*>(Handle))
+	{
+		d->x = params->Width;
+		d->y = params->Height;
+	}
+	#endif
 }
 
 LPrintDC::~LPrintDC()
@@ -43,5 +41,10 @@ int LPrintDC::GetBits()
 
 LPoint LPrintDC::GetDpi()
 {
-	return d->Dpi;
+	return LPoint(72, 72);
+}
+
+const char *LPrintDC::GetOutputFileName()
+{
+	return nullptr;
 }

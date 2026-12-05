@@ -79,6 +79,24 @@ compile.
 ### Building using XCode:
 >Open [lgi/trunk/src/mac/cocoa/LgiCocoa.xcodeproj](https://github.com/memecode/lgi/tree/main/src/mac/cocoa/LgiCocoa.xcodeproj) in XCode and then build.
 
+### macOS printing
+
+`LPrinter::Print` opens the macOS print panel before calling `OnBeginPrint`.
+The print surface uses 72-point-per-inch coordinates and its bounds are the
+available page area after the selected margins and printer hardware margins.
+`Print` and the `OnBeginPrint` completion callback must run on the main thread.
+`OnBeginPrint` may complete asynchronously; keep the printer and its context
+alive until the status callback runs. Page ranges returned by the context
+are applied to the original zero-based page indices. The native panel's page
+range control is disabled because pagination happens after the panel closes.
+
+The macOS PDF integration test can be built and run with:
+
+```
+cmake --build build --target LgiMacPrintTest
+./build/test/LgiMacPrintTest
+```
+
 ## Creating an application
 
 One way of starting an application is to use `LgiIde`:

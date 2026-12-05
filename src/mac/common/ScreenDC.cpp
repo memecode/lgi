@@ -366,6 +366,12 @@ LScreenDC::LScreenDC(LPrintDcParams *Params)
 	ColourSpace = System32BitColourSpace;
 
 	#if LGI_COCOA
+	if (Params)
+	{
+		d->Ctx = Params->Ctx;
+		d->Rc.ZOff(Params->Width - 1, Params->Height - 1);
+		Clip = d->Rc;
+	}
 	#else
 	d->Ctx = Params->Ctx;
 	if (d->Ctx)
@@ -379,6 +385,22 @@ LScreenDC::LScreenDC(LPrintDcParams *Params)
 	}
 	#endif
 }
+
+#if LGI_COCOA
+void LScreenDC::SetPrintContext(CGContextRef context)
+{
+	d->Ctx = context;
+	d->Stack.Length(0);
+	d->Clipped = 0;
+	LSurface::SetOrigin(LPoint(0, 0));
+	Clip = d->Rc;
+	if (context)
+	{
+		CGContextSetLineWidth(context, 1.0);
+		Colour(d->c);
+	}
+}
+#endif
 
 LScreenDC::LScreenDC(LWindow *w, void *param)
 {

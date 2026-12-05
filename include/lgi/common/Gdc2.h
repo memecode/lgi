@@ -796,6 +796,9 @@ protected:
 struct LPrintDcParams
 {
 	#if LGI_COCOA
+	CGContextRef Ctx = nullptr;
+	int Width = 0;
+	int Height = 0;
 	#else
 	PMRect Page;
 	CGContextRef Ctx;
@@ -855,6 +858,9 @@ public:
 	
 			LScreenDC(LWindow *wnd, void *Param = 0);
 			LScreenDC(LPrintDcParams *Params); // Used by LPrintDC
+			#if LGI_COCOA
+			void SetPrintContext(CGContextRef context);
+			#endif
 			LRect GetPos();
 			void PushState();
 			void PopState();
