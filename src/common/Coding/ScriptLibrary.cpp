@@ -593,6 +593,29 @@ bool SystemFunctions::Lgi4CC(LScriptArguments &Args)
 	return true;
 }
 
+#ifdef WIN32
+// Returns false if reading the string faults, e.g. a garbage pointer held by a script variable.
+// Kept free of C++ objects so that __try is legal.
+static bool SafeStrLen(const char *s, size_t &len)
+{
+	__try
+	{
+		len = strlen(s);
+		return true;
+	}
+	__except (EXCEPTION_EXECUTE_HANDLER)
+	{
+		return false;
+	}
+}
+#else
+static bool SafeStrLen(const char *s, size_t &len)
+{
+	len = strlen(s);
+	return true;
+}
+#endif
+
 bool SystemFunctions::Print(LScriptArguments &Args)
 {
 	LAssert(Log);
@@ -601,6 +624,18 @@ bool SystemFunctions::Print(LScriptArguments &Args)
 	{
 		if (!Args[n])
 			continue;
+
+		// Check the string before LVariant's copy, which also calls strlen on it.
+		if (Args[n]->Type == GV_STRING && Args[n]->Value.String)
+		{
+			size_t Len = 0;
+			if (!SafeStrLen(Args[n]->Value.String, Len))
+			{
+				LgiTrace("%s:%i - Print: argument %u has an invalid string pointer, skipping.\n", _FL, n);
+				Log->Write("<invalid string>", 16);
+				continue;
+			}
+		}
 
 		LVariant v = *Args[n];
 		switch (v.Type)
