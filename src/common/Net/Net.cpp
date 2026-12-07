@@ -1035,6 +1035,9 @@ bool LSocket::Listen(int Port)
 	BytesWritten = 0;
 	BytesRead = 0;
 
+	if (!SetReuseAddress(true))
+		return false;
+
 	sockaddr Addr;
 	sockaddr_in *a = (sockaddr_in*) &Addr;
 	ZeroObj(Addr);

@@ -13,6 +13,8 @@ class LgiClass LEventSinkMap : public LMutex
 protected:
 	LHashTbl<IntKey<int>,LEventSinkI*,true> ToPtr;
 	LHashTbl<PtrKey<void*>,int,true> ToHnd;
+	LHashTbl<IntKey<int>,unsigned long long,true> Generation;
+	unsigned long long LastGeneration = 0;
 
 public:
 	static LEventSinkMap Dispatch;
@@ -21,7 +23,8 @@ public:
 	LEventSinkMap(int SizeHint = 0) :
         LMutex("LEventSinkMap"),
 		ToPtr(SizeHint, nullptr),
-		ToHnd(SizeHint, InvalidHandle)
+		ToHnd(SizeHint, InvalidHandle),
+		Generation(SizeHint, 0)
 	{
 	}
 
@@ -64,10 +67,49 @@ public:
 		// Add the new sink
 		ToPtr.Add(Hnd, s);
 		ToHnd.Add(s, Hnd);
+		Generation.Add(Hnd, ++LastGeneration);
 
 		Unlock();
 
 		return Hnd;
+	}
+
+	int AddSinkAt(int Hnd, LEventSinkI *s)
+	{
+		if (!Hnd || !s || !Lock(_FL))
+			return InvalidHandle;
+
+		if (ToPtr.Find(Hnd))
+		{
+			Unlock();
+			return InvalidHandle;
+		}
+
+		int existing = ToHnd.Find(s);
+		if (existing > 0)
+		{
+			ToPtr.Delete(existing);
+			ToHnd.Delete(s);
+		}
+
+		ToPtr.Add(Hnd, s);
+		ToHnd.Add(s, Hnd);
+		Generation.Add(Hnd, ++LastGeneration);
+
+		Unlock();
+
+		return Hnd;
+	}
+
+	unsigned long long GetGeneration(int Hnd)
+	{
+		if (!Hnd || !Lock(_FL))
+			return 0;
+
+		unsigned long long gen = Generation.Find(Hnd);
+		Unlock();
+
+		return gen;
 	}
 
 	bool RemoveSink(LEventSinkI *s)
@@ -81,6 +123,7 @@ public:
 		{
 			Status |= ToHnd.Delete(s);
 			Status &= ToPtr.Delete(Hnd);
+			Status &= Generation.Delete(Hnd);
 		}
 		else
 			LAssert(!"Not a member of this sink.");
@@ -100,6 +143,7 @@ public:
 		{
 			Status |= ToHnd.Delete(Ptr);
 			Status &= ToPtr.Delete(Hnd);
+			Status &= Generation.Delete(Hnd);
 		}
 		else
 			LAssert(!"Not a member of this sink.");
@@ -154,6 +198,30 @@ public:
 				break;
 			}
 			
+			LSleep(10);
+		}
+
+		return Status;
+	}
+
+	bool PostEventToSink(int Hnd, unsigned long long Gen, int Cmd, LMessage::Param a = 0, LMessage::Param b = 0)
+	{
+		if (!Hnd || !Gen)
+			return false;
+
+		bool Done = false, Status = false;
+		while (!Done)
+		{
+			if (LockWithTimeout(10, _FL))
+			{
+				auto *s = ToPtr.Find(Hnd);
+				Status = s && Gen == Generation.Find(Hnd) ? s->PostEvent(Cmd, a, b) : false;
+				Done = true;
+
+				Unlock();
+				break;
+			}
+
 			LSleep(10);
 		}
 
@@ -427,6 +495,24 @@ public:
 		bool Status;
 		while (!(Status = LEventSinkMap::Dispatch.PostEvent(Hnd, Cmd, (LMessage::Param) A.Get())))
 		{
+			LSleep(2);
+			if (LCurrentTime() - Start >= PostTimeout)
+				break;
+		}
+		if (Status)
+			A.Release();
+		return Status;
+	}
+
+	template<typename T>
+	bool PostObjectToSink(int Hnd, unsigned long long Gen, int Cmd, LAutoPtr<T> A)
+	{
+		uint64 Start = LCurrentTime();
+		bool Status;
+		while (!(Status = LEventSinkMap::Dispatch.PostEventToSink(Hnd, Gen, Cmd, (LMessage::Param) A.Get())))
+		{
+			if (LEventSinkMap::Dispatch.GetGeneration(Hnd) != Gen)
+				break;
 			LSleep(2);
 			if (LCurrentTime() - Start >= PostTimeout)
 				break;
