@@ -9,10 +9,10 @@
 */
 
 #ifdef VM_EXECUTE
-#define Resolve()			&Scope[c.r->Scope][c.r->Index]; c.r++
+#define Resolve()			&Scope[LScriptRead<LVarRef>(c.u8).Scope][LScriptRead<LVarRef>(c.u8).Index]; c.u8 += sizeof(LVarRef)
 #define LResolveRef(nm)		LVariant *nm =
 #else
-#define Resolve()			c.r++
+#define Resolve()			c.u8 += sizeof(LVarRef)
 #define LResolveRef(nm)		
 // LVarRef *
 #endif
@@ -43,7 +43,7 @@ case ICast:
 	if (Log)
 		Log->Print("%p Cast %s",
 					CurrentScriptAddress - 1,
-					c.r[0].GetStr());
+					LScriptRef(0).GetStr());
 	#endif
 	LResolveRef(Var) Resolve();
 	uint8_t Type = *c.u8++;
@@ -108,8 +108,8 @@ case IAssign:
 	if (Log)
 		Log->Print("%p Assign %s <- %s\n",
 				CurrentScriptAddress - 1,
-				c.r[0].GetStr(),
-				c.r[1].GetStr());
+				LScriptRef(0).GetStr(),
+				LScriptRef(1).GetStr());
 	#endif
 
 	LResolveRef(Dst) Resolve();
@@ -127,13 +127,13 @@ case IJump:
 	if (Log)
 		Log->Print("%p Jump by %i (to 0x%x)\n",
 			CurrentScriptAddress - 1,
-			c.i32[0],
-			CurrentScriptAddress + 4 + c.i32[0]);
+			LScriptRead<int32>(c.u8 + (0) * sizeof(int32)),
+			CurrentScriptAddress + 4 + LScriptRead<int32>(c.u8 + (0) * sizeof(int32)));
 	#endif
 	#ifdef VM_EXECUTE
-	int32 Jmp = *
+	int32 Jmp = LScriptRead<int32>(c.u8);
 	#endif
-	c.i32++;
+	c.u8 += sizeof(int32);
 	#ifdef VM_EXECUTE
 	CheckParam(Jmp != 0);
 	c.u8 += Jmp;
@@ -146,14 +146,14 @@ case IJumpZero:
 	if (Log)
 		Log->Print("%p JumpZ(%s) by 0x%x\n",
 			CurrentScriptAddress - 1,
-			c.r[0].GetStr(),
-			c.i32[1]);
+			LScriptRef(0).GetStr(),
+			LScriptRead<int32>(c.u8 + (1) * sizeof(int32)));
 	#endif
 	LResolveRef(Exp) Resolve();
 	#ifdef VM_EXECUTE
-	int32 Jmp = *
+	int32 Jmp = LScriptRead<int32>(c.u8);
 	#endif
-	c.i32++;
+	c.u8 += sizeof(int32);
 	#ifdef VM_EXECUTE
 	CheckParam(Jmp != 0);
 	if (!Exp->CastInt32())
@@ -168,7 +168,7 @@ case IUnaryMinus:
 	if (Log)
 		Log->Print("%p UnaryMinus %s\n",
 			CurrentScriptAddress - 1,
-			c.r[0].GetStr());
+			LScriptRef(0).GetStr());
 	#endif
 	
 	LResolveRef(Var) Resolve();
@@ -195,8 +195,8 @@ case IBitwiseOr:
 	if (Log)
 		Log->Print("%p BitwiseOr %s | %s\n",
 			CurrentScriptAddress - 1,
-			c.r[0].GetStr(),
-			c.r[1].GetStr());
+			LScriptRef(0).GetStr(),
+			LScriptRef(1).GetStr());
 	#endif
 
 	LResolveRef(Dst) Resolve();
@@ -213,8 +213,8 @@ case IBitwiseAnd:
 	if (Log)
 		Log->Print("%p BitwiseAnd %s & %s\n",
 			CurrentScriptAddress - 1,
-			c.r[0].GetStr(),
-			c.r[1].GetStr());
+			LScriptRef(0).GetStr(),
+			LScriptRef(1).GetStr());
 	#endif
 
 	LResolveRef(Dst) Resolve();
@@ -231,8 +231,8 @@ case IBitwiseXor:
 	if (Log)
 		Log->Print("%p BitwiseXor %s & %s\n",
 			CurrentScriptAddress - 1,
-			c.r[0].GetStr(),
-			c.r[1].GetStr());
+			LScriptRef(0).GetStr(),
+			LScriptRef(1).GetStr());
 	#endif
 
 	LResolveRef(Dst) Resolve();
@@ -249,8 +249,8 @@ case IBitwiseNegate:
 	if (Log)
 		Log->Print("%p BitwiseNegate %s = ~%s\n",
 			CurrentScriptAddress - 1,
-			c.r[0].GetStr(),
-			c.r[0].GetStr());
+			LScriptRef(0).GetStr(),
+			LScriptRef(0).GetStr());
 	#endif
 
 	LResolveRef(Dst) Resolve();
@@ -265,8 +265,8 @@ case IShiftLeft:
 	if (Log)
 		Log->Print("%p ShiftLeft %s << %s\n",
 			CurrentScriptAddress - 1,
-			c.r[0].GetStr(),
-			c.r[1].GetStr());
+			LScriptRef(0).GetStr(),
+			LScriptRef(1).GetStr());
 	#endif
 
 	LResolveRef(Dst) Resolve();
@@ -283,8 +283,8 @@ case IShiftRight:
 	if (Log)
 		Log->Print("%p Plus %s += %s\n",
 			CurrentScriptAddress - 1,
-			c.r[0].GetStr(),
-			c.r[1].GetStr());
+			LScriptRef(0).GetStr(),
+			LScriptRef(1).GetStr());
 	#endif
 
 	LResolveRef(Dst) Resolve();
@@ -302,8 +302,8 @@ case IPlusEquals:
 	if (Log)
 		Log->Print("%p Plus %s += %s\n",
 			CurrentScriptAddress - 1,
-			c.r[0].GetStr(),
-			c.r[1].GetStr());
+			LScriptRef(0).GetStr(),
+			LScriptRef(1).GetStr());
 	#endif
 	
 	LResolveRef(Dst) Resolve();
@@ -366,8 +366,8 @@ case IMinusEquals:
 	if (Log)
 		Log->Print("%p Minus %s -= %s\n",
 			CurrentScriptAddress - 1,
-			c.r[0].GetStr(),
-			c.r[1].GetStr());
+			LScriptRef(0).GetStr(),
+			LScriptRef(1).GetStr());
 	#endif
 
 	LResolveRef(Dst) Resolve();
@@ -396,8 +396,8 @@ case IMulEquals:
 	if (Log)
 		Log->Print("%p Mul %s *= %s\n",
 			CurrentScriptAddress - 1,
-			c.r[0].GetStr(),
-			c.r[1].GetStr());
+			LScriptRef(0).GetStr(),
+			LScriptRef(1).GetStr());
 	#endif
 
 	LResolveRef(Dst) Resolve();
@@ -426,8 +426,8 @@ case IDivEquals:
 	if (Log)
 		Log->Print("%p Div %s /= %s\n",
 			CurrentScriptAddress - 1,
-			c.r[0].GetStr(),
-			c.r[1].GetStr());
+			LScriptRef(0).GetStr(),
+			LScriptRef(1).GetStr());
 	#endif
 
 	LResolveRef(Dst) Resolve();
@@ -455,8 +455,8 @@ case IMod:
 	if (Log)
 		Log->Print("%p Mod %s %%= %s\n",
 			CurrentScriptAddress - 1,
-			c.r[0].GetStr(),
-			c.r[1].GetStr());
+			LScriptRef(0).GetStr(),
+			LScriptRef(1).GetStr());
 	#endif
 
 	LResolveRef(Dst) Resolve();
@@ -484,7 +484,7 @@ case IPreInc:
 	if (Log)
 		Log->Print("%p PostInc %s\n",
 			CurrentScriptAddress - 1,
-			c.r[0].GetStr());
+			LScriptRef(0).GetStr());
 	#endif
 
 	LResolveRef(v) Resolve();
@@ -511,7 +511,7 @@ case IPreDec:
 	if (Log)
 		Log->Print("%p PostDec %sn",
 			CurrentScriptAddress - 1,
-			c.r[0].GetStr());
+			LScriptRef(0).GetStr());
 	#endif
 
 	LResolveRef(v) Resolve();
@@ -537,8 +537,8 @@ case IEquals:
 	if (Log)
 		Log->Print("%p %s == %s\n",
 					CurrentScriptAddress - 1,
-					c.r[0].GetStr(),
-					c.r[1].GetStr());
+					LScriptRef(0).GetStr(),
+					LScriptRef(1).GetStr());
 	#endif
 
 	LResolveRef(Dst) Resolve();
@@ -555,8 +555,8 @@ case INotEquals:
 	if (Log)
 		Log->Print(	"%p %s != %s\n",
 					CurrentScriptAddress - 1,
-					c.r[0].GetStr(),
-					c.r[1].GetStr());
+					LScriptRef(0).GetStr(),
+					LScriptRef(1).GetStr());
 	#endif
 
 	LResolveRef(Dst) Resolve();
@@ -573,8 +573,8 @@ case ILessThan:
 	if (Log)
 		Log->Print("%p %s < %s\n",
 					CurrentScriptAddress - 1,
-					c.r[0].GetStr(),
-					c.r[1].GetStr());
+					LScriptRef(0).GetStr(),
+					LScriptRef(1).GetStr());
 	#endif
 
 	LResolveRef(Dst) Resolve();
@@ -591,8 +591,8 @@ case ILessThanEqual:
 	if (Log)
 		Log->Print(	"%p %s < %s\n",
 					CurrentScriptAddress - 1,
-					c.r[0].GetStr(),
-					c.r[1].GetStr());
+					LScriptRef(0).GetStr(),
+					LScriptRef(1).GetStr());
 	#endif
 
 	LResolveRef(Dst) Resolve();
@@ -609,8 +609,8 @@ case IGreaterThan:
 	if (Log)
 		Log->Print("%p %s < %s\n",
 					CurrentScriptAddress - 1,
-					c.r[0].GetStr(),
-					c.r[1].GetStr());
+					LScriptRef(0).GetStr(),
+					LScriptRef(1).GetStr());
 	#endif
 
 	LResolveRef(Dst) Resolve();
@@ -627,8 +627,8 @@ case IGreaterThanEqual:
 	if (Log)
 		Log->Print("%p %s < %s\n",
 					CurrentScriptAddress - 1,
-					c.r[0].GetStr(),
-					c.r[1].GetStr());
+					LScriptRef(0).GetStr(),
+					LScriptRef(1).GetStr());
 	#endif
 
 	LResolveRef(Dst) Resolve();
@@ -641,7 +641,8 @@ case IGreaterThanEqual:
 }
 case ICallMethod:
 {
-	auto Meth = *c.fn++;
+	auto Meth = LScriptRead<LFunc*>(c.u8);
+	c.u8 += sizeof(Meth);
 	if (!Meth)
 	{
 		Log->Print(	"%s ICallMethod error: No method struct.\n",
@@ -655,13 +656,14 @@ case ICallMethod:
 	{
 		Log->Print("%p Call: %s = %s(",
 				CurrentScriptAddress - sizeof(Meth) - 1,
-				c.r[0].GetStr(),
+				LScriptRef(0).GetStr(),
 				Meth->Method.Get());
 	}
 	#endif
 	
 	LResolveRef(Ret) Resolve();
-	int Args = *c.u16++;
+	int Args = LScriptRead<uint16>(c.u8);
+	c.u8 += sizeof(uint16);
 
 	#ifdef VM_EXECUTE			
 	LScriptArguments Arg(Vm, Ret, NULL, CurrentScriptAddress);
@@ -671,14 +673,14 @@ case ICallMethod:
 	{
 		#if VM_DECOMP
 		if (Log)
-			Log->Print("%s%s", i?", ":"", c.r[0].GetStr());
+			Log->Print("%s%s", i?", ":"", LScriptRef(0).GetStr());
 		#endif
 
 		#if VM_EXECUTE
 		Arg[i] = Resolve();
 		CheckParam(Arg[i] != NULL);
 		#else
-		c.r++;
+		c.u8 += sizeof(LVarRef);
 		#endif
 	}
 
@@ -719,7 +721,8 @@ case ICallMethod:
 }
 case ICallScript:
 {
-	int32 FuncAddr = *c.i32++;
+	int32 FuncAddr = LScriptRead<int32>(c.u8);
+	c.u8 += sizeof(FuncAddr);
 	if (FuncAddr < 0 || (uint32_t)FuncAddr >= Code->ByteCode.Length())
 	{
 		if (Log)
@@ -730,13 +733,14 @@ case ICallScript:
 		break;
 	}
 
-	uint16 Frame = *c.u16++;
+	uint16 Frame = LScriptRead<uint16>(c.u8);
+	c.u8 += sizeof(Frame);
 
 	#if VM_DECOMP
 	if (Log)
 		Log->Print("%p CallScript: %s = %p(frame=%i)(",
 			CurrentScriptAddress - 5,
-			c.r[0].GetStr(),
+			LScriptRef(0).GetStr(),
 			FuncAddr,
 			Frame);
 	#endif
@@ -748,10 +752,12 @@ case ICallScript:
 	StackFrame &Sf = Frames.New();
 	Sf.CurrentFrameSize = Frame;
 	Sf.PrevFrameStart = Locals.Length() ? Scope[1] - &Locals[0] : 0;
-	Sf.ReturnValue = *c.r++;
+	Sf.ReturnValue = LScriptRead<LVarRef>(c.u8);
+	c.u8 += sizeof(Sf.ReturnValue);
 	if (Sf.ReturnValue.Scope == SCOPE_LOCAL)
 		Sf.ReturnValue.Index -= CurFrameSize;
-	uint16 Args = *c.u16++;
+	uint16 Args = LScriptRead<uint16>(c.u8);
+	c.u8 += sizeof(Args);
 
 	// Increase the local stack size
 	size_t LocalsBase = Locals.Length();
@@ -767,7 +773,8 @@ case ICallScript:
 	#else
 	
 	LResolveRef(Ret) Resolve();
-	int Args = *c.u16++;
+	int Args = LScriptRead<uint16>(c.u8);
+	c.u8 += sizeof(uint16);
 	
 	#endif
 	
@@ -775,13 +782,13 @@ case ICallScript:
 	{
 		#if VM_DECOMP
 		if (Log)
-			Log->Print("%s%s", i?",":"", c.r[0].GetStr());
+			Log->Print("%s%s", i?",":"", LScriptRef(0).GetStr());
 		#endif
 
 		#if VM_EXECUTE
 		Locals[LocalsBase+i] = *Resolve();
 		#else
-		c.r++;
+		c.u8 += sizeof(LVarRef);
 		#endif
 	}
 
@@ -802,7 +809,7 @@ case IRet:
 {
 	#if VM_DECOMP
 	if (Log)
-		Log->Print("%p Ret %s\n", CurrentScriptAddress - 1, c.r[0].GetStr());
+		Log->Print("%p Ret %s\n", CurrentScriptAddress - 1, LScriptRef(0).GetStr());
 	#endif
 
 	LResolveRef(ReturnValue) Resolve();
@@ -865,9 +872,9 @@ case IArrayGet:
 	if (Log)
 		Log->Print(	"%p ArrayGet %s = %s[%s]\n",
 					CurrentScriptAddress - 1,
-					c.r[0].GetStr(),
-					c.r[1].GetStr(),
-					c.r[2].GetStr());
+					LScriptRef(0).GetStr(),
+					LScriptRef(1).GetStr(),
+					LScriptRef(2).GetStr());
 	#endif
 
 	LResolveRef(Dst) Resolve();
@@ -961,9 +968,9 @@ case IArraySet:
 	if (Log)
 		Log->Print(	"%p ArraySet %s[%s] = %s\n",
 					CurrentScriptAddress - 1,
-					c.r[0].GetStr(),
-					c.r[1].GetStr(),
-					c.r[2].GetStr());
+					LScriptRef(0).GetStr(),
+					LScriptRef(1).GetStr(),
+					LScriptRef(2).GetStr());
 	#endif
 
 	LResolveRef(Var) Resolve();
@@ -1009,8 +1016,8 @@ case IAnd:
 	if (Log)
 		Log->Print("%p %s && %s\n",
 					CurrentScriptAddress - 1,
-					c.r[0].GetStr(),
-					c.r[1].GetStr());
+					LScriptRef(0).GetStr(),
+					LScriptRef(1).GetStr());
 	#endif
 
 	LResolveRef(Dst) Resolve();
@@ -1026,8 +1033,8 @@ case IOr:
 	if (Log)
 		Log->Print("%p %s || %s\n",
 					CurrentScriptAddress - 1,
-					c.r[0].GetStr(),
-					c.r[1].GetStr());
+					LScriptRef(0).GetStr(),
+					LScriptRef(1).GetStr());
 	#endif
 
 	LResolveRef(Dst) Resolve();
@@ -1043,8 +1050,8 @@ case INot:
 	if (Log)
 		Log->Print("%p %s = !%s\n",
 					CurrentScriptAddress - 1,
-					c.r[0].GetStr(),
-					c.r[0].GetStr());
+					LScriptRef(0).GetStr(),
+					LScriptRef(0).GetStr());
 	#endif
 
 	LResolveRef(Dst) Resolve();
@@ -1059,10 +1066,10 @@ case IDomGet:
 	if (Log)
 		Log->Print("%p %s = %s->DomGet(%s, %s)\n",
 					CurrentScriptAddress - 1,
-					c.r[0].GetStr(),
-					c.r[1].GetStr(),
-					c.r[2].GetStr(),
-					c.r[3].GetStr());
+					LScriptRef(0).GetStr(),
+					LScriptRef(1).GetStr(),
+					LScriptRef(2).GetStr(),
+					LScriptRef(3).GetStr());
 	#endif
 
 	LResolveRef(Dst) Resolve();
@@ -1357,10 +1364,10 @@ case IDomSet:
 	if (Log)
 		Log->Print("%p %s->DomSet(%s, %s) = %s\n",
 					CurrentScriptAddress - 1,
-					c.r[0].GetStr(),
-					c.r[1].GetStr(),
-					c.r[2].GetStr(),
-					c.r[3].GetStr());
+					LScriptRef(0).GetStr(),
+					LScriptRef(1).GetStr(),
+					LScriptRef(2).GetStr(),
+					LScriptRef(3).GetStr());
 	#endif
 
 	LResolveRef(Dom) Resolve();
@@ -1505,11 +1512,11 @@ case IDomCall:
 	if (Log)
 		Log->Print("%p %s = %s->DomCall(%s, ",
 					CurrentScriptAddress - 1,
-					c.r[0].GetStr(),
-					c.r[1].GetStr(),
-					c.r[2].GetStr());
+					LScriptRef(0).GetStr(),
+					LScriptRef(1).GetStr(),
+					LScriptRef(2).GetStr());
 	#else
-	LVarRef DstRef = *c.r;
+	LVarRef DstRef = LScriptRead<LVarRef>(c.u8);
 	#endif
 
 	LResolveRef(Dst) Resolve();
@@ -2130,11 +2137,12 @@ case IDomCall:
 	#else
 
 		LVariant *Count = NULL;
-		switch (c.r->Scope)
+		LVarRef CountRef = LScriptRead<LVarRef>(c.u8);
+		switch (CountRef.Scope)
 		{
 			case SCOPE_GLOBAL:
-				Count = &Code->Globals[c.r->Index];
-				c.r++;
+				Count = &Code->Globals[CountRef.Index];
+				c.u8 += sizeof(CountRef);
 				break;
 			default:
 				OnException(_FL, CurrentScriptAddress, "Unsupported scope.");
@@ -2146,9 +2154,9 @@ case IDomCall:
 		{
 			#if VM_DECOMP
 			if (Log)
-				Log->Print("%s%s", i ? ", " : "", c.r->GetStr());
+				Log->Print("%s%s", i ? ", " : "", LScriptRead<LVarRef>(c.u8).GetStr());
 			#endif
-			c.r++;
+			c.u8 += sizeof(LVarRef);
 		}
 		#if VM_DECOMP
 			if (Log)

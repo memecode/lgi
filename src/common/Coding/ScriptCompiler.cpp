@@ -534,7 +534,8 @@ public:
 			LScriptPtr p;
 			p.u8 = &Code->ByteCode[Len];
 			*p.u8++ = Op;
-			*p.r++ = a;
+			LScriptWrite(p.u8, a);
+			p.u8 += sizeof(a);
 		}
 		else return false;
 
@@ -552,8 +553,10 @@ public:
 			LScriptPtr p;
 			p.u8 = &Code->ByteCode[Len];
 			*p.u8++ = Op;
-			*p.r++ = a;
-			*p.r++ = b;
+			LScriptWrite(p.u8, a);
+			p.u8 += sizeof(a);
+			LScriptWrite(p.u8, b);
+			p.u8 += sizeof(b);
 		}
 		else return false;
 
@@ -571,9 +574,12 @@ public:
 			LScriptPtr p;
 			p.u8 = &Code->ByteCode[Len];
 			*p.u8++ = Op;
-			*p.r++ = a;
-			*p.r++ = b;
-			*p.r++ = c;
+			LScriptWrite(p.u8, a);
+			p.u8 += sizeof(a);
+			LScriptWrite(p.u8, b);
+			p.u8 += sizeof(b);
+			LScriptWrite(p.u8, c);
+			p.u8 += sizeof(c);
 		}
 		else return false;
 
@@ -593,13 +599,17 @@ public:
 			*p.u8++ = Op;
 
 			if (!a.Valid()) AllocNull(a);
-			*p.r++ = a;
+			LScriptWrite(p.u8, a);
+			p.u8 += sizeof(a);
 			if (!b.Valid()) AllocNull(b);
-			*p.r++ = b;
+			LScriptWrite(p.u8, b);
+			p.u8 += sizeof(b);
 			if (!c.Valid()) AllocNull(c);
-			*p.r++ = c;
+			LScriptWrite(p.u8, c);
+			p.u8 += sizeof(c);
 			if (!d.Valid()) AllocNull(d);
-			*p.r++ = d;
+			LScriptWrite(p.u8, d);
+			p.u8 += sizeof(d);
 		}
 		else return false;
 
@@ -622,7 +632,8 @@ public:
 			{
 				if (!Args[i].Valid())
 					AllocNull(Args[i]);
-				*p.r++ = Args[i];
+				LScriptWrite(p.u8, Args[i]);
+				p.u8 += sizeof(Args[i]);
 			}
 		}
 		else return false;
@@ -1589,13 +1600,18 @@ public:
 				uint8_t *Start = &Code->ByteCode[Len];
 				p.u8 = Start;
 				*p.u8++ = ICallMethod;
-				*p.fn++ = n.ContextFunc;
+				LScriptWrite(p.u8, n.ContextFunc);
+				p.u8 += sizeof(n.ContextFunc);
 				n.ContextFunc->InUse = true;
-				*p.r++ = *OutRef;
-				*p.u16++ = (uint16) n.Args.Length();
+				LScriptWrite(p.u8, *OutRef);
+				p.u8 += sizeof(*OutRef);
+				uint16 ArgCount = (uint16)n.Args.Length();
+				LScriptWrite(p.u8, ArgCount);
+				p.u8 += sizeof(ArgCount);
 				for (unsigned i=0; i<n.Args.Length(); i++)
 				{
-					*p.r++ = a[i];
+					LScriptWrite(p.u8, a[i]);
+					p.u8 += sizeof(a[i]);
 				}
 				LAssert(p.u8 == Start + Size);
 
@@ -1685,8 +1701,12 @@ public:
 					n.ScriptFunc->ValidFrameSize())
 				{
 					// Compile func address straight into code...
-					*p.u32++ = n.ScriptFunc->GetStartAddr();
-					*p.u16++ = n.ScriptFunc->GetFrameSize();
+					uint32_t FuncAddr = n.ScriptFunc->GetStartAddr();
+					uint16 FrameSize = n.ScriptFunc->GetFrameSize();
+					LScriptWrite(p.u8, FuncAddr);
+					p.u8 += sizeof(FuncAddr);
+					LScriptWrite(p.u8, FrameSize);
+					p.u8 += sizeof(FrameSize);
 				}
 				else
 				{
@@ -1696,15 +1716,23 @@ public:
 					Fix.Args = (int)n.Args.Length();
 					Fix.Offset = p.u8 - &Code->ByteCode[0];
 					Fix.Func = n.ScriptFunc;
-					*p.u32++ = 0;
-					*p.u16++ = 0;
+					uint32_t FuncAddr = 0;
+					uint16 FrameSize = 0;
+					LScriptWrite(p.u8, FuncAddr);
+					p.u8 += sizeof(FuncAddr);
+					LScriptWrite(p.u8, FrameSize);
+					p.u8 += sizeof(FrameSize);
 				}
 
-				*p.r++ = *OutRef;
-				*p.u16++ = (uint16) n.Args.Length();
+				LScriptWrite(p.u8, *OutRef);
+				p.u8 += sizeof(*OutRef);
+				uint16 ArgCount = (uint16)n.Args.Length();
+				LScriptWrite(p.u8, ArgCount);
+				p.u8 += sizeof(ArgCount);
 				for (unsigned i=0; i<n.Args.Length(); i++)
 				{
-					*p.r++ = a[i];
+					LScriptWrite(p.u8, a[i]);
+					p.u8 += sizeof(a[i]);
 				}
 				LAssert(p.u8 == Start + Size);
 
@@ -2604,8 +2632,8 @@ public:
 					if (Code->ByteCode.Length(JOffset + 4))
 					{
 						// Initialize the ptr to zero
-						int32 *Ptr = (int32*)&Code->ByteCode[JOffset];
-						*Ptr = 0;
+						int32 Zero = 0;
+						LScriptWrite(&Code->ByteCode[JOffset], Zero);
 
 						// Resolve jz to here...
 						Jmp.Reset();
@@ -2642,9 +2670,9 @@ public:
 
 						// Resolve the "JOffset" jump that takes execution of
 						// the 'true' part over the 'else' part
-						Ptr = (int32*)&Code->ByteCode[JOffset];
-						*Ptr = (int32) (Code->ByteCode.Length() - JOffset - sizeof(int32));
-						if (*Ptr == 0)
+						int32 Delta = (int32)(Code->ByteCode.Length() - JOffset - sizeof(int32));
+						LScriptWrite(&Code->ByteCode[JOffset], Delta);
+						if (Delta == 0)
 						{
 							// Empty statement... so delete the Jump instruction
 							Code->ByteCode.Length(JOffset - 1);
@@ -2686,8 +2714,8 @@ public:
 		~LJumpZero()
 		{
 			// Resolve jump
-			int32 *Ptr = (int32*) &Comp->GetByteCode()[JzOffset];
-			*Ptr = (int32) (Comp->GetByteCode().Length() - (JzOffset + sizeof(int32)));
+			int32 Delta = (int32)(Comp->GetByteCode().Length() - (JzOffset + sizeof(int32)));
+			LScriptWrite(&Comp->GetByteCode()[JzOffset], Delta);
 		}
 	};
 
@@ -2752,8 +2780,8 @@ public:
 			Asm0(Cur, IJump);
 			size_t JOffset = Code->ByteCode.Length();
 			Code->ByteCode.Length(JOffset + sizeof(int32));
-			int32 *Ptr = (int32*) &Code->ByteCode[JOffset];
-			*Ptr = (int32) (ConditionStart - Code->ByteCode.Length());
+			int32 Delta = (int32)(ConditionStart - Code->ByteCode.Length());
+			LScriptWrite(&Code->ByteCode[JOffset], Delta);
 		}
 		
 		return true;
@@ -2883,8 +2911,8 @@ public:
 			Asm0(Cur, IJump);
 			size_t JOffset = Code->ByteCode.Length();
 			Code->ByteCode.Length(JOffset + sizeof(int32));
-			int32 *Ptr = (int32*) &Code->ByteCode[JOffset];
-			*Ptr = (int32) (ConditionStart - Code->ByteCode.Length());
+			int32 Delta = (int32)(ConditionStart - Code->ByteCode.Length());
+			LScriptWrite(&Code->ByteCode[JOffset], Delta);
 		}
 		
 		return true;
@@ -2941,7 +2969,8 @@ public:
 				LScriptPtr p;
 				p.u8 = &Code->ByteCode[Len];
 				*p.u8++ = IJump;
-				*p.i32++ = 0;
+				int32 Zero = 0;
+				LScriptWrite(p.u8, Zero);
 				JumpLoc = Len + 1;
 			}
 			else OnError(Cur, "Mem alloc failed.");
@@ -3520,7 +3549,8 @@ public:
 				{
 					LScriptPtr p;
 					p.u8 = &Code->ByteCode[JumpLoc];
-					*p.u32 = (uint32_t) (Code->ByteCode.Length() - (JumpLoc + 4));
+					uint32_t Delta = (uint32_t)(Code->ByteCode.Length() - (JumpLoc + 4));
+					LScriptWrite(p.u8, Delta);
 					JumpLoc = 0;
 				}
 
@@ -3535,7 +3565,8 @@ public:
 		{
 			LScriptPtr p;
 			p.u8 = &Code->ByteCode[JumpLoc];
-			*p.u32 = (uint32_t) (Code->ByteCode.Length() - (JumpLoc + 4));
+			uint32_t Delta = (uint32_t)(Code->ByteCode.Length() - (JumpLoc + 4));
+			LScriptWrite(p.u8, Delta);
 			JumpLoc = 0;
 		}
 
@@ -3561,9 +3592,12 @@ public:
 				{
 					LScriptPtr p;
 					p.u8 = &Code->ByteCode[f.Offset];
-					LAssert(*p.u32 == 0);
-					*p.u32++ = f.Func->GetStartAddr();
-					*p.u16++ = f.Func->GetFrameSize();
+					LAssert(LScriptRead<uint32_t>(p.u8) == 0);
+					uint32_t FuncAddr = f.Func->GetStartAddr();
+					uint16 FrameSize = f.Func->GetFrameSize();
+					LScriptWrite(p.u8, FuncAddr);
+					p.u8 += sizeof(FuncAddr);
+					LScriptWrite(p.u8, FrameSize);
 				}
 			}
 			else

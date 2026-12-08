@@ -65,6 +65,23 @@ bool LStringClassTest::Run()
 			return FAIL(_FL, "Original string modified");
 	}
 	if (LString_RefStrCount != StartCount) return FAIL(_FL, "RefStrCount mismatch");
+
+	// Path copy and append tests
+	{
+		LFile::Path p("/one/two");
+		if (p.Length() != 2 ||
+			!p[0].Equals("one") ||
+			!p[1].Equals("two"))
+			return FAIL(_FL, "Path split incorrect");
+
+		p += p;
+		if (p.Length() != 4 ||
+			!p[0].Equals("one") ||
+			!p[1].Equals("two") ||
+			!p[2].Equals("one") ||
+			!p[3].Equals("two"))
+			return FAIL(_FL, "Path self append incorrect");
+	}
 	
 	// C string assignment / cast testing
 	{

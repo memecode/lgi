@@ -1285,12 +1285,12 @@ bool GTypeDef::GetVariant(const char *Name, LVariant &Value, char *Arr)
 	{
 		case GV_INT32:
 		{
-			Value = *p.i32;
+			Value = LScriptRead<int32>(p.i8);
 			break;
 		}
 		case GV_DOUBLE:
 		{
-			Value = *p.dbl;
+			Value = LScriptRead<double>(p.i8);
 			break;
 		}
 		case GV_STRING:
@@ -1331,12 +1331,14 @@ bool GTypeDef::SetVariant(const char *Name, LVariant &Value, char *Arr)
 	{
 		case GV_INT32:
 		{
-			*p.i32 = Value.CastInt32();
+			int32 IntValue = Value.CastInt32();
+			LScriptWrite(p.i8, IntValue);
 			break;
 		}
 		case GV_DOUBLE:
 		{
-			*p.dbl = Value.CastDouble();
+			double DoubleValue = Value.CastDouble();
+			LScriptWrite(p.i8, DoubleValue);
 			break;
 		}
 		case GV_STRING:

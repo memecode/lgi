@@ -555,9 +555,10 @@ public:
 			if (a.Length() == 0)
 				return *this;
 
-			for (unsigned i=0; i<a.Length(); i++)
+			Path rhs(a);
+			for (unsigned i=0; i<rhs.Length(); i++)
 			{
-				LString &s = a[i];
+				const LString &s = rhs[i];
 				if (!_stricmp(s, "."))
 					;
 				else if (!_stricmp(s, ".."))

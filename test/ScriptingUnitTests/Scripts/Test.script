@@ -27,4 +27,4 @@ function Main(){
   
 }
 
-Main();
+return Main();

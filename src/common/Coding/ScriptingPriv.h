@@ -203,6 +203,22 @@ union LScriptPtr
 	LFunc **fn;
 };
 
+template <typename T>
+inline T LScriptRead(const uint8_t *Ptr)
+{
+	T Value;
+	memcpy(&Value, Ptr, sizeof(Value));
+	return Value;
+}
+
+template <typename T>
+inline void LScriptWrite(uint8_t *Ptr, const T &Value)
+{
+	memcpy(Ptr, &Value, sizeof(Value));
+}
+
+#define LScriptRef(n) LScriptRead<LVarRef>(c.u8 + (n) * sizeof(LVarRef))
+
 class SystemFunctions;
 
 class LCompileTools

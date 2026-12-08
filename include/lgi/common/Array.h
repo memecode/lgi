@@ -267,6 +267,9 @@ public:
 
 	LArray<Type> &operator =(const LArray<Type> &a)
 	{
+		if (this == &a)
+			return *this;
+
 		fixed = false;
 		Length(a.Length());
 		fixed = a.fixed;
