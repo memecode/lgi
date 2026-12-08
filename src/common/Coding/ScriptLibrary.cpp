@@ -264,6 +264,14 @@ bool SystemFunctions::Sprintf(LScriptArguments &Args)
 					s.Add(v.Get(), v.Length());
 					break;
 				}
+				case 'x':
+				case 'X':
+				{
+					LString v;
+					v.Printf(*f == 'X' ? "%X" : "%x", (uint32_t)Args[i]->CastInt32());
+					s.Add(v.Get(), v.Length());
+					break;
+				}
 			}
 			
 			i++;
@@ -771,14 +779,13 @@ bool SystemFunctions::New(LScriptArguments &Args)
 		default:
 		{
 			Ret->Empty();
-
-			/*
-			auto c = Engine ? Engine->GetCurrentCode() : nullptr;
-			if (!c)
+			auto Vm = dynamic_cast<LVirtualMachine*>(Args.GetVm());
+			LCompiledCode *Code = Vm ? Vm->GetCode() : nullptr;
+			if (!Code)
 				return false;
 
 			LAutoWString o(Utf8ToWide(sType));
-			LCustomType *t = c->GetType(o);
+			LCustomType *t = Code->GetType(o);
 			if (t)
 			{
 				auto ArrayLength = Args.Length() > 1 ? Args[1]->CastInt32() : 1;
@@ -789,7 +796,6 @@ bool SystemFunctions::New(LScriptArguments &Args)
 					Ret->Value.Custom.Data = new uint8_t[t->Sizeof() * ArrayLength];
 				}
 			}
-			*/
 			break;
 		}
 	}
@@ -912,16 +918,16 @@ bool SystemFunctions::DeleteFile(LScriptArguments &Args)
 
 bool SystemFunctions::CurrentScript(LScriptArguments &Args)
 {
-	/*
-	LCompiledCode *Code;
-	if (Engine &&
-		(Code = Engine->GetCurrentCode()))
-	{
-		*Args.GetReturn() = Code->GetFileName();
-		return true;
-	}
-	*/
-	return false;
+	auto Vm = dynamic_cast<LVirtualMachine*>(Args.GetVm());
+	if (!Vm)
+		return false;
+
+	LCompiledCode *Code = Vm->GetCode();
+	if (!Code)
+		return false;
+
+	*Args.GetReturn() = Code->GetFileName();
+	return true;
 }
 
 bool SystemFunctions::PathExists(LScriptArguments &Args)

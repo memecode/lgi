@@ -155,7 +155,6 @@ case IJumpZero:
 	#endif
 	c.u8 += sizeof(int32);
 	#ifdef VM_EXECUTE
-	CheckParam(Jmp != 0);
 	if (!Exp->CastInt32())
 		c.u8 += Jmp;
 	#endif

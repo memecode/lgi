@@ -1140,6 +1140,11 @@ LVirtualMachine::~LVirtualMachine()
 	d->DecRef();
 }
 
+LCompiledCode *LVirtualMachine::GetCode()
+{
+	return d ? d->Code : NULL;
+}
+
 void LVirtualMachine::OnException(const char *File, int Line, ssize_t Address, const char *Msg)
 {
 	d->OnException(File, Line, Address, Msg);

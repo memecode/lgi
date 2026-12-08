@@ -441,6 +441,7 @@ class LVirtualMachine :
 
 public:
 	static bool BreakOnWarning;
+	LCompiledCode *GetCode();
 
 	class Context
 	{

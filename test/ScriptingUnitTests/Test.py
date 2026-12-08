@@ -2,6 +2,7 @@ import sys
 import os
 import subprocess
 import tempfile
+import shutil
 from pathlib import Path
 
 SCRIPTS_DIR = Path(__file__).resolve().parent / "Scripts"
@@ -46,6 +47,9 @@ for script in sorted(SCRIPTS_DIR.glob("*.script")):
     tmp_dir = Path(tempfile.mkdtemp(prefix="lgi-golden-"))
     copied = tmp_dir / script.name
     copied.write_text(script.read_text())
+    resources = SCRIPTS_DIR.parent / "resources"
+    if resources.is_dir():
+        shutil.copytree(resources, tmp_dir / "resources", dirs_exist_ok=True)
 
     try:
         result = subprocess.run([str(EXE_PATH), str(copied)], cwd=str(RUN_DIR), capture_output=True, text=True, timeout=20, check=False)

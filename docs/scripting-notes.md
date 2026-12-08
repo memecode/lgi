@@ -193,11 +193,9 @@ The cursor type `LScriptPtr` (union of `u8/u16/u32/i32/r/fn`) is advanced identi
 - `Test.py` now runs scripts from temp copies, compares generated `*.asm` output against `Scripts/*.asm`, and compares deterministic golden values from `Scripts/*.out`.
 - Current harness baseline: `BitwiseOps`, `ExpressionTest`, `ExternTest`, `FunctionScope`, `LValue Test`, `NumericOps`, and `Object` pass. `Minus` prints `4` but fails because it does not explicitly `return true`; `Test` prints `aaxx` twice but also fails as a top-level value test unless `Main()` returns true and the top level returns that value. `CustomType`, `DateTime`, `FileSystem`, `Strings`, and `System` are skipped as dynamic/environment-dependent value outputs.
 - Sanitized runs need `-nch`: the crash-handler path search in `LApp` aborts under ASan (see below).
-- Current Linux baseline is not clean: `Strings.script` cannot compile on this harness because `#include "../Resources/resdefs.h"` resolves to a case-sensitive missing `Resources` directory. `FileSystem.script` and `System.script` fail at `CurrentScript()` host calls; `CustomType.script` emits custom-member deref warnings and returns false.
+- Strings include files and dynamic script hosts are supported: the harness copies `resources/` beside temp scripts, `CurrentScript()` reports the compiled script filename through the active VM, and custom `New("type", count)` allocates from compiled custom-type definitions.
 
 ### Confirmed defects
-- Fixed UBSan misaligned bytecode fields: bytecode compilation, fix-ups, VM execution, decompilation, and GType member access now use `memcpy`-based `LScriptRead`/`LScriptWrite` helpers instead of dereferencing `LVarRef*`, `LFunc*`, `int32*`, `uint32_t*`, or `double*` at potentially unaligned offsets. ASan+UBSan runs of `ExpressionTest` and `FunctionScope` pass with `-nch`.
-- Empty `if` body produces a zero jump delta and fails at execution with `Exception: Jmp != 0` (`Instructions.h:158`). Empty `while` bodies do not, so the patch asymmetry is real for `if`.
 - `CheckParam(RetVar->Type == ReturnValue->Type)` (`Instructions.h:820`) is dead in execute: `*RetVar = *ReturnValue` runs first, so the types always match after the assignment. A `double` return into an int-typed slot is accepted silently.
 - `CheckParam(Dst != Src)` (`Instructions.h:119`) only covers `IRef`; `a += a` compiles through `IAdd` and is not checked (`a += a` executes with no error).
 - `Asm1`/`Asm2` do not call `AllocNull`, so an unresolved `LVarRef` can reach bytecode with `Index = -1`, which `Array.h` `operator[]` maps to the last element of the scope.
@@ -209,3 +207,5 @@ The cursor type `LScriptPtr` (union of `u8/u16/u32/i32/r/fn`) is advanced identi
 
 ### Resolved
 - ASan startup finding resolved by hardening path/array alias handling: `LArray::operator=` now rejects direct self-assignment, and `Path::operator+=` snapshots `a` before appending. `-nch` and normal crash-handler startup both pass an ASan-only smoke run. The exact heap-use-after-free from `src/linux/Lgi/App.cpp:422` did not reproduce in the clean ASan build; retain the alias hardening and Path regression test as a defensive fix.
+- Fixed UBSan misaligned bytecode fields: bytecode compilation, fix-ups, VM execution, decompilation, and GType member access now use `memcpy`-based `LScriptRead`/`LScriptWrite` helpers instead of dereferencing `LVarRef*`, `LFunc*`, `int32*`, `uint32_t*`, or `double*` at potentially unaligned offsets. ASan+UBSan runs of `ExpressionTest` and `FunctionScope` pass with `-nch`.
+- Fixed: `IJumpZero` accepts a zero jump delta. An empty `if` body has no bytecode after the conditional jump field, so zero means continue at the next instruction. This is now covered by `EmptyControlBodies.script`.

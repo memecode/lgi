@@ -1,0 +1,18 @@
+DebuggerEnabled(false);
+
+if (true)
+{
+}
+else
+{
+}
+
+if (false)
+{
+}
+
+while (false)
+{
+}
+
+return true;
