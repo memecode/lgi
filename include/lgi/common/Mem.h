@@ -33,10 +33,10 @@ LgiFunc bool LCheckHeap();
 LgiFunc void LSetLeakDetect(bool On);
 
 /// \return true if the block of memory referenced by 'p' is readable for Len bytes.
-LgiFunc bool LgiCanReadMemory
+LgiExtern bool LCanReadMemory
 (
-	void *p,
-	int Len
+	const void *p,
+	size_t Len
 	#ifdef __cplusplus
 	 = 1
 	#endif

@@ -1230,6 +1230,98 @@ bool LVariant::IsNull() const
 	return Type == GV_NULL;
 }
 
+// Values held inside the variant itself can never be invalid, but pointer
+// values have to point at memory we can actually read. The object pointer is
+// sized by the type the variant declares, so the whole object is checked
+// rather than assuming a single word is readable.
+static bool LCanReadPointer(const void *p, size_t Len)
+{
+	return p && LCanReadMemory(p, Len);
+}
+
+template <class T>
+static bool LCanReadObj(const T *p)
+{
+	return p && LCanReadMemory(p, sizeof(T));
+}
+
+bool LVariant::IsValid() const
+{
+	switch (Type)
+	{
+		// Value is stored in the variant.
+		case GV_NULL:	
+		case GV_INT32:
+		case GV_INT64:
+		case GV_BOOL:
+		case GV_DOUBLE:
+		case GV_OPERATOR:
+			return true;
+
+		// Strings and blocks are only valid if we can read the first byte.
+		case GV_STRING:
+			return LCanReadPointer(Value.String, 1);
+
+		case GV_WSTRING:
+			return LCanReadPointer(Value.WString, sizeof(char16));
+
+		case GV_LSTRING:
+			if (!LCanReadObj(Value.LStr))
+				return false;
+			// Also check the string itself.
+			if (Value.LStr->Get() && !LCanReadPointer(Value.LStr->Get(), 1))
+				return false;
+			return true;
+
+		// Untyped pointer, so we can only check that it points at something.
+		case GV_VOID_PTR:
+			return LCanReadPointer(Value.Ptr, 1);
+
+		case GV_DATETIME:
+			return LCanReadObj(Value.Date);
+
+		case GV_HASHTABLE:
+			return LCanReadObj(Value.Hash);
+
+		case GV_CUSTOM:
+			return  LCanReadObj(Value.Custom.Dom) &&
+					LCanReadPointer(Value.Custom.Data, 1);
+
+		case GV_LSURFACE:
+			return LCanReadObj(Value.Surface.Ptr);
+
+		case GV_LVIEW:
+			return LCanReadObj(Value.View);
+
+		case GV_LMOUSE:
+			return LCanReadObj(Value.Mouse);
+
+		case GV_LKEY:
+			return LCanReadObj(Value.Key);
+
+		case GV_STREAM:
+			return LCanReadObj(Value.Stream.Ptr);
+
+		case GV_BINARY:
+			return Value.Binary.Length >= 0 &&
+					LCanReadPointer(Value.Binary.Data, 1);
+
+		case GV_LIST:
+			return LCanReadObj(Value.Lst);
+
+		case GV_DOM:
+			return LCanReadObj(Value.Dom);
+
+		case GV_DOMREF:
+			return  LCanReadObj(Value.DomRef.Dom) &&
+					LCanReadPointer(Value.DomRef.Name, 1);
+
+		default:
+			// Unknown or out of range type.
+			return false;
+	}
+}
+
 #define IsList() (Type == GV_LIST && Value.Lst)
 
 LVariant &LVariant::Cast(LVariantType NewType)

@@ -626,15 +626,11 @@ bool SystemFunctions::Print(LScriptArguments &Args)
 			continue;
 
 		// Check the string before LVariant's copy, which also calls strlen on it.
-		if (Args[n]->Type == GV_STRING && Args[n]->Value.String)
+		if (!Args[n]->IsValid())
 		{
-			size_t Len = 0;
-			if (!SafeStrLen(Args[n]->Value.String, Len))
-			{
-				LgiTrace("%s:%i - Print: argument %u has an invalid string pointer, skipping.\n", _FL, n);
-				Log->Write("<invalid string>", 16);
-				continue;
-			}
+			LgiTrace("%s:%i - Print: argument %u is invalid, skipping.\n", _FL, n);
+			Log->Write("<invalid string>", 16);
+			continue;
 		}
 
 		LVariant v = *Args[n];

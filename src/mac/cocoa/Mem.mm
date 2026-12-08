@@ -25,12 +25,12 @@ bool LDumpMemoryStats(char *filename)
 	return false;
 }
 
-bool LgiCanReadMemory(void *p, int Len)
+bool LCanReadMemory(const void *p, size_t Len)
 {
 	try
 	{
 		int i = 0;
-		for (char *Ptr = (char*)p; Len > 0; Len--)
+		for (const char *Ptr = (const char*)p; Len > 0; Len--)
 		{
 			i += *Ptr++;
 		}

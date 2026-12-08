@@ -380,15 +380,12 @@ public:
 	const char *ConstStr() const;
 	/// Returns the string if valid (will convert a GV_WSTRING to utf)
 	char *Str();
-	
 	/// Returns a const wide string if valid, or nullptr
 	const char16 *ConstWStr() const;
 	/// Returns a wide string if valid (will convert any GV_STRING or GV_LSTRING to GV_WSTRING)
 	char16 *WStr();
-
 	/// Returns the value as an LString (usually making a copy)
 	LString LStr() const;
-
 	/// Returns the string, releasing ownership of the memory to caller and
 	/// changing this LVariant to GV_NULL.
 	char *ReleaseStr();
@@ -404,6 +401,7 @@ public:
 	bool OwnStr(char16 *s);
 	/// Sets the variant to a heap allocated LString and takes ownership of it
 	bool OwnStr(LString *s);
+
 	/// Sets the variant to NULL
 	void Empty();
 	/// Returns the byte length of the data
@@ -421,6 +419,10 @@ public:
 	bool IsBinary() const;
 	/// True if currently null
 	bool IsNull() const;
+
+	/// Checks if the variant has a valid value, this involves also checking
+	/// any pointers point at readable memory. GV_BULL is still a valid variant.
+	bool IsValid() const;
 
 	/// Changes the variant's type, maintaining the value where possible. If
 	/// no conversion is available then nothing happens.

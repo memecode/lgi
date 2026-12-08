@@ -10,11 +10,22 @@
 
 #include <stdio.h>
 #include <string.h>
+#include <stdlib.h>
+// #include <errno.h>
+#include <unistd.h>
+#include <stdint.h>
+#include <sys/mman.h>
+#include <sys/uio.h>
+#include <atomic>
+#include <cstdint>
+#include <cstdlib>
+#include <fcntl.h>
+#include <sys/mman.h>
+#include <unistd.h>
 
 #include "lgi/common/LgiDefs.h"
 #include "LgiOsDefs.h"
 #include "lgi/common/Mem.h"
-#include "lgi/common/Mutex.h"
 
 #undef malloc
 #undef free
@@ -85,24 +96,86 @@ void MemorySizeToStr(char *Str, uint64 Size)
 	#undef G
 }
 
-/////////////////////////////////////////////////////////////////////////
-bool LgiCanReadMemory(void *p, int Len)
+static int GetSelfMemFd()
 {
-	try
-	{
-		int i = 0;
-		for (char *Ptr = (char*)p; Len > 0; Len--)
-		{
-			i += *Ptr++;
-		}
-	}
-	catch (...)
-	{
-		// I guess not... then..
-		return false;
-	}
+    static std::atomic<int> cached_fd{-1};
+    int fd = cached_fd.load(std::memory_order_acquire);
+    if (fd >= 0)
+        return fd;
 
-	return true;
+    int new_fd = open("/proc/self/mem", O_RDONLY | O_CLOEXEC);
+    if (new_fd < 0)
+        return -1;
+
+    int expected = -1;
+    if (!cached_fd.compare_exchange_strong(expected, new_fd, std::memory_order_release))
+    {
+        // Another thread opened it first; close our duplicate
+        close(new_fd);
+        return expected;
+    }
+    return new_fd;
+}
+
+static bool MincoreReadable(uintptr_t Address, size_t Len)
+{
+    // Guard against address wrap-around
+    if (UINTPTR_MAX - Address < Len)
+        return false;
+
+    long PageSize = sysconf(_SC_PAGESIZE);
+    if (PageSize <= 0)
+        PageSize = 4096;
+
+    uintptr_t page_mask = static_cast<uintptr_t>(PageSize) - 1;
+    uintptr_t Base = Address & ~page_mask;
+    size_t TotalSpan = (Address - Base) + Len;
+    size_t Pages = (TotalSpan + page_mask) / static_cast<size_t>(PageSize);
+
+    // Avoid heap allocation for small checks (up to 64 pages = 256KB)
+    unsigned char stack_vec[64];
+    unsigned char* vec = (Pages <= sizeof(stack_vec)) 
+                         ? stack_vec 
+                         : static_cast<unsigned char*>(std::malloc(Pages));
+    if (!vec)
+        return false;
+
+    bool ok = (mincore(reinterpret_cast<void*>(Base), Pages * static_cast<size_t>(PageSize), vec) == 0);
+
+    if (vec != stack_vec)
+        std::free(vec);
+
+    return ok;
+}
+
+bool LCanReadMemory(const void *p, size_t Len)
+{
+    if (!p || Len == 0)
+        return false;
+
+    uintptr_t addr = reinterpret_cast<uintptr_t>(p);
+    if (UINTPTR_MAX - addr < Len)
+        return false;
+
+    int fd = GetSelfMemFd();
+    if (fd < 0)
+        return MincoreReadable(addr, Len);
+
+    char buf[4096];
+    size_t left = Len;
+
+    while (left > 0)
+    {
+        size_t chunk = (left < sizeof(buf)) ? left : sizeof(buf);
+        ssize_t got = pread(fd, buf, chunk, static_cast<off_t>(addr));
+        if (got <= 0)
+            return false;
+
+        addr += static_cast<size_t>(got);
+        left -= static_cast<size_t>(got);
+    }
+
+    return true;
 }
 
 bool LDumpMemoryStats(char *filename)
