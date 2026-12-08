@@ -3,8 +3,8 @@
 
 // Global methods
 	s = "Test file content";
-	p = PathJoin(CurrentScript(), "..", "test-file.txt");
-	dir = PathJoin(p, "..");
+	dir = PathJoin(CurrentScript(), "..");
+	p = PathJoin(dir, "test-file.txt");
 
 	Print("Path: ", p, "\n");
 	if (!WriteTextFile(p, s))

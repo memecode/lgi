@@ -19,11 +19,7 @@ STATUS_PREFIXES = ("Success:", "Failed:", "Error:", "Warning:")
 CONFIG_PREFIX = "Using LGI config:"
 
 SKIPPED = {
-    "CustomType",
     "DateTime",
-    "FileSystem",
-    "Strings",
-    "System",
 }
 
 def extract_script_output(stdout):
@@ -45,7 +41,9 @@ failed = 0
 for script in sorted(SCRIPTS_DIR.glob("*.script")):
     name = script.stem
     tmp_dir = Path(tempfile.mkdtemp(prefix="lgi-golden-"))
-    copied = tmp_dir / script.name
+    scripts_dir = tmp_dir / "Scripts"
+    scripts_dir.mkdir()
+    copied = scripts_dir / script.name
     copied.write_text(script.read_text())
     resources = SCRIPTS_DIR.parent / "resources"
     if resources.is_dir():

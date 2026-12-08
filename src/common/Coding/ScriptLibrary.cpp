@@ -379,8 +379,10 @@ bool SystemFunctions::ReadTextFile(LScriptArguments &Args)
 		{
 			txt[rd] = 0;
 			Args.GetReturn()->OwnStr(txt);
+			txt = NULL;
 		}
-		delete [] txt;
+		if (txt)
+			delete [] txt;
 		return rd == sz;
 	}
 
@@ -910,7 +912,7 @@ bool SystemFunctions::DeleteFile(LScriptArguments &Args)
 
 	char *f = Args[0]->CastString();
 	if (f)
-		*Args.GetReturn() = FileDev->Delete(Args[0]->CastString());
+		*Args.GetReturn() = FileDev->Delete(Args[0]->CastString(), NULL, false);
 	else
 		*Args.GetReturn() = false;
 	return true;
@@ -937,19 +939,14 @@ bool SystemFunctions::PathExists(LScriptArguments &Args)
 		LAssert(!"Wrong args.");
 		return false;
 	}
-		
-	LDirectory d;
-	if (d.First(Args[0]->CastString(), NULL))
-	{
-		if (d.IsDir())
-			*Args.GetReturn() = 2;
-		else
-			*Args.GetReturn() = 1;
-	}
+
+	LFile::Path p(Args[0]->CastString());
+	if (p.IsFolder())
+		*Args.GetReturn() = 2;
+	else if (p.IsFile())
+		*Args.GetReturn() = 1;
 	else
-	{
 		*Args.GetReturn() = 0;
-	}
 	
 	return true;		
 }
