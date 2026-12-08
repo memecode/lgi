@@ -822,8 +822,11 @@ case IRet:
 		// LgiTrace("IRet to %i:%i\n", Ret.Scope, Ret.Index);
 		if (Ret.Scope == SCOPE_LOCAL)
 			LAssert(Locals.PtrCheck(RetVar));
+		if (Ret.Scope != SCOPE_REGISTER)
+			CheckParam(RetVar->Type == GV_NULL ||
+				ReturnValue->Type == GV_NULL ||
+				RetVar->Type == ReturnValue->Type);
 		*RetVar = *ReturnValue;
-		CheckParam(RetVar->Type == ReturnValue->Type);
 
 		Frames.Length(Frames.Length()-1);
 		

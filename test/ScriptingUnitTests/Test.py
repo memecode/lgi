@@ -22,6 +22,10 @@ SKIPPED = {
     "DateTime",
 }
 
+EXPECTED_FAILURES = {
+    "ReturnTypeMismatch": "RetVar->Type == ReturnValue->Type",
+}
+
 def extract_script_output(stdout):
     lines = stdout.splitlines()
     start = 0
@@ -65,7 +69,7 @@ for script in sorted(SCRIPTS_DIR.glob("*.script")):
         else:
             print(f"{script.name} FAILED asm mismatch")
             failed += 1
-    else:
+    elif name not in EXPECTED_FAILURES:
         print(f"{script.name} FAILED missing expected asm")
         failed += 1
 
@@ -78,6 +82,14 @@ for script in sorted(SCRIPTS_DIR.glob("*.script")):
 
     if name in SKIPPED:
         print(f"{script.name} SKIPPED (dynamic/environment value output)")
+    elif name in EXPECTED_FAILURES:
+        expected_error = EXPECTED_FAILURES[name]
+        if result.returncode == 0 or expected_error not in result.stdout:
+            print(f"{script.name} FAILED (expected error containing {expected_error!r})")
+            print(result.stdout, end="")
+            failed += 1
+        else:
+            print(f"{script.name} OK (expected failure)")
     elif result.returncode != 0:
         print(f"{script.name} FAILED")
         print(result.stdout, end="")
