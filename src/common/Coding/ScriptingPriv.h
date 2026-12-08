@@ -176,14 +176,16 @@ struct LVarRef
 			return "NoRef";
 		}
 
+		if (Scope >= SCOPE_MAX)
+			return "BadScope";
+
 		#define GETSTR_BUF_SIZE 16
 		static char Buf[8][GETSTR_BUF_SIZE];
 		static int Cur = 0;
-		static char Names[] = {'R', 'L', 'G'};
+		static char Names[SCOPE_MAX] = { 'R', 'L', 'G', 'O', 'E' };
 		char *b = Buf[Cur++];
 		if (Cur >= 8) Cur = 0;
 
-		LAssert(Scope <= SCOPE_GLOBAL);
 		sprintf_s(b, GETSTR_BUF_SIZE, "%c%i", Names[Scope], Index);
 		return b;		
 	}

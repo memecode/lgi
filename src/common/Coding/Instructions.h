@@ -8,17 +8,42 @@
 
 */
 
+#undef OperandError
+#undef JumpError
+
 #ifdef VM_EXECUTE
-#define Resolve()			&Scope[LScriptRead<LVarRef>(c.u8).Scope][LScriptRead<LVarRef>(c.u8).Index]; c.u8 += sizeof(LVarRef)
+	#define OperandError(n) OnException(_FL, CurrentScriptAddress - 1, "Operand read past end of bytecode")
+#else
+	#define OperandError(n) if (Log) Log->Print("%p Truncated instruction: %i byte operand past end of bytecode\n", CurrentScriptAddress - 1, (int)(n));
+#endif
+
+// Operand bounds guard. The instruction opcode has already been read, so c.u8
+// points at an operand of n bytes. 'Complete' is the per-instruction flag that lets
+// a truncated operand exit the whole instruction, not just an argument loop.
+#define CheckOperand(n)		if (c.u8 + (n) > e) { OperandError(n); SetScriptError; Complete = false; break; }
+
+#ifdef VM_EXECUTE
+	#define JumpError() OnException(_FL, CurrentScriptAddress - 1, "Jump target outside bytecode")
+#else
+	#define JumpError() if (Log) Log->Print("%p Jump target outside bytecode\n", CurrentScriptAddress - 1);
+#endif
+#define CheckJump(Delta)		if ((ssize_t)(c.u8 - Base) + (Delta) < 0 || (ssize_t)(c.u8 - Base) + (Delta) > (ssize_t)(e - Base)) { JumpError(); SetScriptError; Complete = false; break; }
+
+#ifdef VM_EXECUTE
+#define Resolve()			ResolveOperand(CurrentScriptAddress - 1, Complete)
 #define LResolveRef(nm)		LVariant *nm =
 #else
-#define Resolve()			c.u8 += sizeof(LVarRef)
+#define Resolve()			CheckOperand(sizeof(LVarRef)); c.u8 += sizeof(LVarRef)
 #define LResolveRef(nm)		
 // LVarRef *
 #endif
 
+#undef LScriptRef
+#define LScriptRef(n) SafeRef(c.u8 + (n) * sizeof(LVarRef))
+
 default:
 {
+	bool Complete = true;
 	#if 1// VM_DECOMP
 	if (Log)
 		Log->Print("\t%p Unknown instruction %i (%s)\n",
@@ -27,18 +52,23 @@ default:
 	#endif
 	OnException(_FL, CurrentScriptAddress, "Unknown instruction");
 	SetScriptError;
+	if (!Complete) break;
 	break;
 }
 case INop:
 {
+	bool Complete = true;
 	#if VM_DECOMP
 	if (Log)
 		Log->Print("%p Nop\n", CurrentScriptAddress - 1);
 	#endif
+	if (!Complete) break;
 	break;
 }
 case ICast:
 {
+	bool Complete = true;
+	CheckOperand(sizeof(LVarRef) + 1);
 	#if VM_DECOMP
 	if (Log)
 		Log->Print("%p Cast %s",
@@ -46,6 +76,7 @@ case ICast:
 					LScriptRef(0).GetStr());
 	#endif
 	LResolveRef(Var) Resolve();
+	if (!Complete) break;
 	uint8_t Type = *c.u8++;
 	#if VM_DECOMP
 	if (Log)
@@ -100,10 +131,13 @@ case ICast:
 		}
 	}
 	#endif
+	if (!Complete) break;
 	break;
 }
 case IAssign:
 {
+	bool Complete = true;
+	CheckOperand(2 * sizeof(LVarRef));
 	#if VM_DECOMP
 	if (Log)
 		Log->Print("%p Assign %s <- %s\n",
@@ -113,16 +147,20 @@ case IAssign:
 	#endif
 
 	LResolveRef(Dst) Resolve();
+	if (!Complete) break;
 	LResolveRef(Src) Resolve();
+	if (!Complete) break;
 	
 	#ifdef VM_EXECUTE
-	CheckParam(Dst != Src);
 	*Dst = *Src;
 	#endif
+	if (!Complete) break;
 	break;
 }
 case IJump:
 {
+	bool Complete = true;
+	CheckOperand(sizeof(int32));
 	#if VM_DECOMP
 	if (Log)
 		Log->Print("%p Jump by %i (to 0x%x)\n",
@@ -136,12 +174,16 @@ case IJump:
 	c.u8 += sizeof(int32);
 	#ifdef VM_EXECUTE
 	CheckParam(Jmp != 0);
+	CheckJump(Jmp);
 	c.u8 += Jmp;
 	#endif
+	if (!Complete) break;
 	break;
 }
 case IJumpZero:
 {
+	bool Complete = true;
+	CheckOperand(sizeof(LVarRef) + sizeof(int32));
 	#if VM_DECOMP
 	if (Log)
 		Log->Print("%p JumpZ(%s) by 0x%x\n",
@@ -150,19 +192,58 @@ case IJumpZero:
 			LScriptRead<int32>(c.u8 + (1) * sizeof(int32)));
 	#endif
 	LResolveRef(Exp) Resolve();
+	if (!Complete) break;
 	#ifdef VM_EXECUTE
 	int32 Jmp = LScriptRead<int32>(c.u8);
 	#endif
 	c.u8 += sizeof(int32);
 	#ifdef VM_EXECUTE
 	if (!Exp->CastInt32())
+	{
+		CheckJump(Jmp);
 		c.u8 += Jmp;
+	}
 	#endif
+	if (!Complete) break;
 	break;
 }
-// case IUnaryPlus:
+case IUnaryPlus:
+{
+	bool Complete = true;
+	#if VM_DECOMP
+	if (Log)
+		Log->Print("%p UnaryPlus %s\n",
+			CurrentScriptAddress - 1,
+			LScriptRef(0).GetStr());
+	#endif
+
+	LResolveRef(Var) Resolve();
+	if (!Complete) break;
+	if (!Complete) break;
+
+	#ifdef VM_EXECUTE
+	switch (Var->Type)
+	{
+		case GV_DOUBLE:
+			*Var = +Var->CastDouble();
+			break;
+		case GV_INT64:
+			*Var = +Var->CastInt64();
+			break;
+		case GV_INT32:
+			*Var = +Var->CastInt32();
+			break;
+		case GV_BOOL:
+			*Var = +Var->CastBool();
+			break;
+	}
+	#endif
+	if (!Complete) break;
+	break;
+}
 case IUnaryMinus:
 {
+	bool Complete = true;
 	#if VM_DECOMP
 	if (Log)
 		Log->Print("%p UnaryMinus %s\n",
@@ -171,6 +252,7 @@ case IUnaryMinus:
 	#endif
 	
 	LResolveRef(Var) Resolve();
+	if (!Complete) break;
 	
 	#ifdef VM_EXECUTE
 	switch (Var->Type)
@@ -186,10 +268,12 @@ case IUnaryMinus:
 			break;
 	}
 	#endif
+	if (!Complete) break;
 	break;
 }
 case IBitwiseOr:
 {
+	bool Complete = true;
 	#if VM_DECOMP
 	if (Log)
 		Log->Print("%p BitwiseOr %s | %s\n",
@@ -199,15 +283,19 @@ case IBitwiseOr:
 	#endif
 
 	LResolveRef(Dst) Resolve();
+	if (!Complete) break;
 	LResolveRef(Src) Resolve();
+	if (!Complete) break;
 
 	#ifdef VM_EXECUTE
 	*Dst = Dst->CastInt64() | Src->CastInt64();
 	#endif
+	if (!Complete) break;
 	break;
 }
 case IBitwiseAnd:
 {
+	bool Complete = true;
 	#if VM_DECOMP
 	if (Log)
 		Log->Print("%p BitwiseAnd %s & %s\n",
@@ -217,15 +305,19 @@ case IBitwiseAnd:
 	#endif
 
 	LResolveRef(Dst) Resolve();
+	if (!Complete) break;
 	LResolveRef(Src) Resolve();
+	if (!Complete) break;
 
 	#ifdef VM_EXECUTE
 	*Dst = Dst->CastInt64() & Src->CastInt64();
 	#endif
+	if (!Complete) break;
 	break;
 }
 case IBitwiseXor:
 {
+	bool Complete = true;
 	#if VM_DECOMP
 	if (Log)
 		Log->Print("%p BitwiseXor %s & %s\n",
@@ -235,15 +327,19 @@ case IBitwiseXor:
 	#endif
 
 	LResolveRef(Dst) Resolve();
+	if (!Complete) break;
 	LResolveRef(Src) Resolve();
+	if (!Complete) break;
 
 	#ifdef VM_EXECUTE
 	*Dst = Dst->CastInt64() ^ Src->CastInt64();
 	#endif
+	if (!Complete) break;
 	break;
 }
 case IBitwiseNegate:
 {
+	bool Complete = true;
 	#if VM_DECOMP
 	if (Log)
 		Log->Print("%p BitwiseNegate %s = ~%s\n",
@@ -253,13 +349,16 @@ case IBitwiseNegate:
 	#endif
 
 	LResolveRef(Dst) Resolve();
+	if (!Complete) break;
 	#ifdef VM_EXECUTE
 	*Dst = ~Dst->CastInt64();
 	#endif
+	if (!Complete) break;
 	break;
 }
 case IShiftLeft:
 {
+	bool Complete = true;
 	#if VM_DECOMP
 	if (Log)
 		Log->Print("%p ShiftLeft %s << %s\n",
@@ -269,15 +368,19 @@ case IShiftLeft:
 	#endif
 
 	LResolveRef(Dst) Resolve();
+	if (!Complete) break;
 	LResolveRef(Src) Resolve();
+	if (!Complete) break;
 
 	#ifdef VM_EXECUTE
 	*Dst = Dst->CastInt64() << Src->CastInt64();
 	#endif
+	if (!Complete) break;
 	break;
 }
 case IShiftRight:
 {
+	bool Complete = true;
 	#if VM_DECOMP
 	if (Log)
 		Log->Print("%p Plus %s += %s\n",
@@ -287,16 +390,20 @@ case IShiftRight:
 	#endif
 
 	LResolveRef(Dst) Resolve();
+	if (!Complete) break;
 	LResolveRef(Src) Resolve();
+	if (!Complete) break;
 
 	#ifdef VM_EXECUTE
 	*Dst = Dst->CastInt64() >> Src->CastInt64();
 	#endif
+	if (!Complete) break;
 	break;
 }
 case IPlus:
 case IPlusEquals:
 {
+	bool Complete = true;
 	#if VM_DECOMP
 	if (Log)
 		Log->Print("%p Plus %s += %s\n",
@@ -306,7 +413,9 @@ case IPlusEquals:
 	#endif
 	
 	LResolveRef(Dst) Resolve();
+	if (!Complete) break;
 	LResolveRef(Src) Resolve();
+	if (!Complete) break;
 	
 	#ifdef VM_EXECUTE
 	if (Dst->Str())
@@ -356,11 +465,13 @@ case IPlusEquals:
 			break;
 	}
 	#endif
+	if (!Complete) break;
 	break;
 }
 case IMinus:
 case IMinusEquals:
 {
+	bool Complete = true;
 	#if VM_DECOMP
 	if (Log)
 		Log->Print("%p Minus %s -= %s\n",
@@ -370,7 +481,9 @@ case IMinusEquals:
 	#endif
 
 	LResolveRef(Dst) Resolve();
+	if (!Complete) break;
 	LResolveRef(Src) Resolve();
+	if (!Complete) break;
 	
 	#ifdef VM_EXECUTE
 	switch (DecidePrecision(Dst->Type, Src->Type))
@@ -386,11 +499,13 @@ case IMinusEquals:
 			break;
 	}
 	#endif
+	if (!Complete) break;
 	break;
 }
 case IMul:
 case IMulEquals:
 {
+	bool Complete = true;
 	#if VM_DECOMP
 	if (Log)
 		Log->Print("%p Mul %s *= %s\n",
@@ -400,7 +515,9 @@ case IMulEquals:
 	#endif
 
 	LResolveRef(Dst) Resolve();
+	if (!Complete) break;
 	LResolveRef(Src) Resolve();
+	if (!Complete) break;
 
 	#ifdef VM_EXECUTE
 	switch (DecidePrecision(Dst->Type, Src->Type))
@@ -416,11 +533,13 @@ case IMulEquals:
 			break;
 	}
 	#endif
+	if (!Complete) break;
 	break;
 }
 case IDiv:
 case IDivEquals:
 {
+	bool Complete = true;
 	#if VM_DECOMP
 	if (Log)
 		Log->Print("%p Div %s /= %s\n",
@@ -430,7 +549,9 @@ case IDivEquals:
 	#endif
 
 	LResolveRef(Dst) Resolve();
+	if (!Complete) break;
 	LResolveRef(Src) Resolve();
+	if (!Complete) break;
 	
 	#ifdef VM_EXECUTE
 	switch (DecidePrecision(Dst->Type, Src->Type))
@@ -446,10 +567,12 @@ case IDivEquals:
 			break;
 	}
 	#endif
+	if (!Complete) break;
 	break;
 }
 case IMod:
 {
+	bool Complete = true;
 	#if VM_DECOMP
 	if (Log)
 		Log->Print("%p Mod %s %%= %s\n",
@@ -459,7 +582,9 @@ case IMod:
 	#endif
 
 	LResolveRef(Dst) Resolve();
+	if (!Complete) break;
 	LResolveRef(Src) Resolve();
+	if (!Complete) break;
 	#ifdef VM_EXECUTE
 	switch (DecidePrecision(Dst->Type, Src->Type))
 	{
@@ -474,11 +599,13 @@ case IMod:
 			break;
 	}
 	#endif
+	if (!Complete) break;
 	break;
 }
 case IPostInc:
 case IPreInc:
 {
+	bool Complete = true;
 	#if VM_DECOMP
 	if (Log)
 		Log->Print("%p PostInc %s\n",
@@ -487,6 +614,7 @@ case IPreInc:
 	#endif
 
 	LResolveRef(v) Resolve();
+	if (!Complete) break;
 	#ifdef VM_EXECUTE
 	switch (v->Type)
 	{
@@ -501,11 +629,13 @@ case IPreInc:
 			break;
 	}
 	#endif
+	if (!Complete) break;
 	break;
 }
 case IPostDec:
 case IPreDec:
 {
+	bool Complete = true;
 	#if VM_DECOMP
 	if (Log)
 		Log->Print("%p PostDec %sn",
@@ -514,6 +644,7 @@ case IPreDec:
 	#endif
 
 	LResolveRef(v) Resolve();
+	if (!Complete) break;
 	#ifdef VM_EXECUTE
 	switch (v->Type)
 	{
@@ -528,10 +659,12 @@ case IPreDec:
 			break;
 	}
 	#endif
+	if (!Complete) break;
 	break;
 }
 case IEquals:
 {
+	bool Complete = true;
 	#if VM_DECOMP
 	if (Log)
 		Log->Print("%p %s == %s\n",
@@ -541,15 +674,19 @@ case IEquals:
 	#endif
 
 	LResolveRef(Dst) Resolve();
+	if (!Complete) break;
 	LResolveRef(Src) Resolve();
+	if (!Complete) break;
 
 	#ifdef VM_EXECUTE
 	*Dst = CompareVariants(Dst, Src) == 0;
 	#endif
+	if (!Complete) break;
 	break;
 }
 case INotEquals:
 {
+	bool Complete = true;
 	#if VM_DECOMP
 	if (Log)
 		Log->Print(	"%p %s != %s\n",
@@ -559,15 +696,19 @@ case INotEquals:
 	#endif
 
 	LResolveRef(Dst) Resolve();
+	if (!Complete) break;
 	LResolveRef(Src) Resolve();
+	if (!Complete) break;
 
 	#ifdef VM_EXECUTE
 	*Dst = CompareVariants(Dst, Src) != 0;
 	#endif
+	if (!Complete) break;
 	break;
 }
 case ILessThan:
 {
+	bool Complete = true;
 	#if VM_DECOMP
 	if (Log)
 		Log->Print("%p %s < %s\n",
@@ -577,15 +718,19 @@ case ILessThan:
 	#endif
 
 	LResolveRef(Dst) Resolve();
+	if (!Complete) break;
 	LResolveRef(Src) Resolve();
+	if (!Complete) break;
 	
 	#ifdef VM_EXECUTE
 	*Dst = CompareVariants(Dst, Src) < 0;
 	#endif
+	if (!Complete) break;
 	break;
 }
 case ILessThanEqual:
 {
+	bool Complete = true;
 	#if VM_DECOMP
 	if (Log)
 		Log->Print(	"%p %s < %s\n",
@@ -595,15 +740,19 @@ case ILessThanEqual:
 	#endif
 
 	LResolveRef(Dst) Resolve();
+	if (!Complete) break;
 	LResolveRef(Src) Resolve();
+	if (!Complete) break;
 	
 	#ifdef VM_EXECUTE
 	*Dst = CompareVariants(Dst, Src) <= 0;
 	#endif
+	if (!Complete) break;
 	break;
 }
 case IGreaterThan:
 {
+	bool Complete = true;
 	#if VM_DECOMP
 	if (Log)
 		Log->Print("%p %s < %s\n",
@@ -613,15 +762,19 @@ case IGreaterThan:
 	#endif
 
 	LResolveRef(Dst) Resolve();
+	if (!Complete) break;
 	LResolveRef(Src) Resolve();
+	if (!Complete) break;
 	
 	#ifdef VM_EXECUTE
 	*Dst = CompareVariants(Dst, Src) > 0;
 	#endif
+	if (!Complete) break;
 	break;
 }
 case IGreaterThanEqual:
 {
+	bool Complete = true;
 	#if VM_DECOMP
 	if (Log)
 		Log->Print("%p %s < %s\n",
@@ -631,15 +784,20 @@ case IGreaterThanEqual:
 	#endif
 
 	LResolveRef(Dst) Resolve();
+	if (!Complete) break;
 	LResolveRef(Src) Resolve();
+	if (!Complete) break;
 	
 	#ifdef VM_EXECUTE
 	*Dst = CompareVariants(Dst, Src) >= 0;
 	#endif
+	if (!Complete) break;
 	break;
 }
 case ICallMethod:
 {
+	bool Complete = true;
+	CheckOperand(sizeof(LFunc*) + sizeof(LVarRef) + sizeof(uint16));
 	auto Meth = LScriptRead<LFunc*>(c.u8);
 	c.u8 += sizeof(Meth);
 	if (!Meth)
@@ -661,6 +819,7 @@ case ICallMethod:
 	#endif
 	
 	LResolveRef(Ret) Resolve();
+	if (!Complete) break;
 	int Args = LScriptRead<uint16>(c.u8);
 	c.u8 += sizeof(uint16);
 
@@ -668,6 +827,7 @@ case ICallMethod:
 	LScriptArguments Arg(Vm, Ret, NULL, CurrentScriptAddress);
 	#endif
 	
+	CheckOperand(Args * sizeof(LVarRef));
 	for (int i=0; i<Args; i++)
 	{
 		#if VM_DECOMP
@@ -677,11 +837,11 @@ case ICallMethod:
 
 		#if VM_EXECUTE
 		Arg[i] = Resolve();
-		CheckParam(Arg[i] != NULL);
 		#else
 		c.u8 += sizeof(LVarRef);
 		#endif
 	}
+	if (!Complete) break;
 
 	#if VM_DECOMP
 	if (Log)
@@ -716,10 +876,13 @@ case ICallMethod:
 
 		ON_EXCEPTION(Arg);
 	#endif
+	if (!Complete) break;
 	break;
 }
 case ICallScript:
 {
+	bool Complete = true;
+	CheckOperand(sizeof(int32) + sizeof(uint16));
 	int32 FuncAddr = LScriptRead<int32>(c.u8);
 	c.u8 += sizeof(FuncAddr);
 	if (FuncAddr < 0 || (uint32_t)FuncAddr >= Code->ByteCode.Length())
@@ -735,6 +898,7 @@ case ICallScript:
 	uint16 Frame = LScriptRead<uint16>(c.u8);
 	c.u8 += sizeof(Frame);
 
+	CheckOperand(sizeof(LVarRef) + sizeof(uint16));
 	#if VM_DECOMP
 	if (Log)
 		Log->Print("%p CallScript: %s = %p(frame=%i)(",
@@ -772,11 +936,13 @@ case ICallScript:
 	#else
 	
 	LResolveRef(Ret) Resolve();
+	if (!Complete) break;
 	int Args = LScriptRead<uint16>(c.u8);
 	c.u8 += sizeof(uint16);
 	
 	#endif
 	
+	CheckOperand(Args * sizeof(LVarRef));
 	for (int i=0; i<Args; i++)
 	{
 		#if VM_DECOMP
@@ -790,6 +956,7 @@ case ICallScript:
 		c.u8 += sizeof(LVarRef);
 		#endif
 	}
+	if (!Complete) break;
 
 	#if VM_EXECUTE
 	// Set IP to start of function
@@ -802,16 +969,19 @@ case ICallScript:
 	if (Log)
 		Log->Print(")\n");
 	#endif
+	if (!Complete) break;
 	break;
 }
 case IRet:
 {
+	bool Complete = true;
 	#if VM_DECOMP
 	if (Log)
 		Log->Print("%p Ret %s\n", CurrentScriptAddress - 1, LScriptRef(0).GetStr());
 	#endif
 
 	LResolveRef(ReturnValue) Resolve();
+	if (!Complete) break;
 
 	#ifdef VM_EXECUTE
 	if (Frames.Length() > 0)
@@ -866,10 +1036,12 @@ case IRet:
 		ExitScriptExecution;
 	}
 	#endif
+	if (!Complete) break;
 	break;
 }
 case IArrayGet:
 {
+	bool Complete = true;
 	#if VM_DECOMP
 	if (Log)
 		Log->Print(	"%p ArrayGet %s = %s[%s]\n",
@@ -880,8 +1052,11 @@ case IArrayGet:
 	#endif
 
 	LResolveRef(Dst) Resolve();
+	if (!Complete) break;
 	LResolveRef(Var) Resolve();
+	if (!Complete) break;
 	LResolveRef(Idx) Resolve();
+	if (!Complete) break;
 
 	#ifdef VM_EXECUTE
 	switch (Var->Type)
@@ -962,10 +1137,12 @@ case IArrayGet:
 		}
 	}
 	#endif
+	if (!Complete) break;
 	break;
 }
 case IArraySet:
 {
+	bool Complete = true;
 	#if VM_DECOMP
 	if (Log)
 		Log->Print(	"%p ArraySet %s[%s] = %s\n",
@@ -976,8 +1153,11 @@ case IArraySet:
 	#endif
 
 	LResolveRef(Var) Resolve();
+	if (!Complete) break;
 	LResolveRef(Idx) Resolve();
+	if (!Complete) break;
 	LResolveRef(Val) Resolve();
+	if (!Complete) break;
 	#ifdef VM_EXECUTE
 	switch (Var->Type)
 	{
@@ -1010,10 +1190,12 @@ case IArraySet:
 		}
 	}
 	#endif
+	if (!Complete) break;
 	break;
 }
 case IAnd:
 {
+	bool Complete = true;
 	#if VM_DECOMP
 	if (Log)
 		Log->Print("%p %s && %s\n",
@@ -1023,14 +1205,18 @@ case IAnd:
 	#endif
 
 	LResolveRef(Dst) Resolve();
+	if (!Complete) break;
 	LResolveRef(Src) Resolve();
+	if (!Complete) break;
 	#ifdef VM_EXECUTE
 	*Dst = (Dst->CastInt32() != 0) && (Src->CastInt32() != 0);
 	#endif
+	if (!Complete) break;
 	break;
 }
 case IOr:
 {
+	bool Complete = true;
 	#if VM_DECOMP
 	if (Log)
 		Log->Print("%p %s || %s\n",
@@ -1040,14 +1226,18 @@ case IOr:
 	#endif
 
 	LResolveRef(Dst) Resolve();
+	if (!Complete) break;
 	LResolveRef(Src) Resolve();
+	if (!Complete) break;
 	#ifdef VM_EXECUTE
 	*Dst = (Dst->CastInt32() != 0) || (Src->CastInt32() != 0);
 	#endif
+	if (!Complete) break;
 	break;
 }
 case INot:
 {
+	bool Complete = true;
 	#if VM_DECOMP
 	if (Log)
 		Log->Print("%p %s = !%s\n",
@@ -1057,13 +1247,16 @@ case INot:
 	#endif
 
 	LResolveRef(Dst) Resolve();
+	if (!Complete) break;
 	#ifdef VM_EXECUTE
 	*Dst = !Dst->CastBool();
 	#endif
+	if (!Complete) break;
 	break;
 }
 case IDomGet:
 {
+	bool Complete = true;
 	#if VM_DECOMP
 	if (Log)
 		Log->Print("%p %s = %s->DomGet(%s, %s)\n",
@@ -1075,9 +1268,13 @@ case IDomGet:
 	#endif
 
 	LResolveRef(Dst) Resolve();
+	if (!Complete) break;
 	LResolveRef(Dom) Resolve();
+	if (!Complete) break;
 	LResolveRef(Name) Resolve();
+	if (!Complete) break;
 	LResolveRef(Arr) Resolve();
+	if (!Complete) break;
 
 	#ifdef VM_EXECUTE
 
@@ -1358,10 +1555,12 @@ case IDomGet:
 		}
 
 	#endif
+	if (!Complete) break;
 	break;
 }
 case IDomSet:
 {
+	bool Complete = true;
 	#if VM_DECOMP
 	if (Log)
 		Log->Print("%p %s->DomSet(%s, %s) = %s\n",
@@ -1373,9 +1572,13 @@ case IDomSet:
 	#endif
 
 	LResolveRef(Dom) Resolve();
+	if (!Complete) break;
 	LResolveRef(Name) Resolve();
+	if (!Complete) break;
 	LResolveRef(Arr) Resolve();
+	if (!Complete) break;
 	LResolveRef(Value) Resolve();
+	if (!Complete) break;
 	
 	#ifdef VM_EXECUTE
 
@@ -1506,10 +1709,12 @@ case IDomSet:
 	}
 
 	#endif
+	if (!Complete) break;
 	break;
 }
 case IDomCall:
 {
+	bool Complete = true;
 	#if VM_DECOMP
 	if (Log)
 		Log->Print("%p %s = %s->DomCall(%s, ",
@@ -1522,8 +1727,11 @@ case IDomCall:
 	#endif
 
 	LResolveRef(Dst) Resolve();
+	if (!Complete) break;
 	LResolveRef(Dom) Resolve();
+	if (!Complete) break;
 	LResolveRef(Name) Resolve();
+	if (!Complete) break;
 
 	#ifdef VM_EXECUTE
 
@@ -2139,6 +2347,7 @@ case IDomCall:
 	#else
 
 		LVariant *Count = NULL;
+		CheckOperand(sizeof(LVarRef));
 		LVarRef CountRef = LScriptRead<LVarRef>(c.u8);
 		switch (CountRef.Scope)
 		{
@@ -2152,6 +2361,7 @@ case IDomCall:
 		}
 	
 		int Args = Count->CastInt32();
+		CheckOperand(Args * sizeof(LVarRef));
 		for (int i=0; i<Args; i++)
 		{
 			#if VM_DECOMP
@@ -2160,16 +2370,19 @@ case IDomCall:
 			#endif
 			c.u8 += sizeof(LVarRef);
 		}
+		if (!Complete) break;
 		#if VM_DECOMP
 			if (Log)
 				Log->Print(")\n");
 		#endif
 
 	#endif
+	if (!Complete) break;
 	break;
 }
 case IBreakPoint:
 {
+	bool Complete = true;
 	#if VM_DECOMP
 	if (Log)
 		Log->Print("%p Debugger\n", CurrentScriptAddress-1);
@@ -2177,10 +2390,12 @@ case IBreakPoint:
 	OnException(_FL, CurrentScriptAddress-1, "ShowDebugger");
 	return ScriptWarning;
 	#endif
+	if (!Complete) break;
 	break;
 }
 case IDebug:
 {
+	bool Complete = true;
 	#if VM_DECOMP
 	if (Log)
 		Log->Print("%p Debugger\n", CurrentScriptAddress-1);
@@ -2199,6 +2414,7 @@ case IDebug:
 			#warning "Not impl."
 		#endif
 	#endif
+	if (!Complete) break;
 	break;
 }
 

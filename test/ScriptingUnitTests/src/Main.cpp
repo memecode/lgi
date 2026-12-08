@@ -109,6 +109,67 @@ public:
 		return NULL;
 	}
 	
+	int RunGuardTests()
+	{
+		LScriptEngine Eng(NULL, this, this);
+		Eng.SetConsole(&Log);
+
+		LAutoPtr<LCompiledCode> Obj;
+		if (!Eng.Compile(Obj, NULL, "x = 1;\nreturn x;\n", "guard.script", static_cast<LVmCallback*>(this)))
+		{
+			printf("guard FAILED (compile)\n");
+			return -1;
+		}
+
+		int fails = 0;
+
+		{
+			LAutoPtr<LCompiledCode> C(new LCompiledCode(*Obj));
+			C->GetByteCode().Length(1);
+			printf("--- guard: truncated-operand ---\n");
+			LVariant Ret;
+			if (Eng.Run(C, &Ret) == ScriptError)
+				printf("guard truncated-operand OK\n");
+			else
+			{
+				printf("guard truncated-operand FAILED\n");
+				fails++;
+			}
+		}
+
+		{
+			LAutoPtr<LCompiledCode> C(new LCompiledCode(*Obj));
+			C->GetByteCode()[1] = 200;
+			printf("--- guard: bad-scope ---\n");
+			LVariant Ret;
+			if (Eng.Run(C, &Ret) == ScriptError)
+				printf("guard bad-scope OK\n");
+			else
+			{
+				printf("guard bad-scope FAILED\n");
+				fails++;
+			}
+		}
+
+		{
+			LAutoPtr<LCompiledCode> C(new LCompiledCode(*Obj));
+			C->GetByteCode()[2] = 0xFF;
+			C->GetByteCode()[3] = 0xFF;
+			C->GetByteCode()[4] = 0xFF;
+			printf("--- guard: bad-index ---\n");
+			LVariant Ret;
+			if (Eng.Run(C, &Ret) == ScriptError)
+				printf("guard bad-index OK\n");
+			else
+			{
+				printf("guard bad-index FAILED\n");
+				fails++;
+			}
+		}
+
+		return fails;
+	}
+
 	bool RunScript(const char *File)
 	{
 		auto Disassemble = LAppInst->GetOption("disassemble");
@@ -181,7 +242,10 @@ int LgiMain(OsAppArguments &AppArgs)
 	App a(AppArgs);
 	if (a.IsOk())
 	{
-		a.OnCommandLine();
+		if (a.GetOption("guards"))
+			a.Status = a.RunGuardTests();
+		else
+			a.OnCommandLine();
 	}
 	return a.Status;
 }

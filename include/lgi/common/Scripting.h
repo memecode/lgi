@@ -343,6 +343,8 @@ public:
 
 	/// Size of the byte code
 	size_t Length() { return ByteCode.Length(); }
+	/// Byte code exposed for test harnesses and debug tools
+	LArray<uint8_t> &GetByteCode() { return ByteCode; }
 	/// Assignment operator
 	LCompiledCode &operator =(const LCompiledCode &c);
 	/// Gets a method defined in the code

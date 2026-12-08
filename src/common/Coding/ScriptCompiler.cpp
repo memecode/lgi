@@ -534,6 +534,7 @@ public:
 			LScriptPtr p;
 			p.u8 = &Code->ByteCode[Len];
 			*p.u8++ = Op;
+			if (!a.Valid()) AllocNull(a);
 			LScriptWrite(p.u8, a);
 			p.u8 += sizeof(a);
 		}
@@ -553,8 +554,10 @@ public:
 			LScriptPtr p;
 			p.u8 = &Code->ByteCode[Len];
 			*p.u8++ = Op;
+			if (!a.Valid()) AllocNull(a);
 			LScriptWrite(p.u8, a);
 			p.u8 += sizeof(a);
+			if (!b.Valid()) AllocNull(b);
 			LScriptWrite(p.u8, b);
 			p.u8 += sizeof(b);
 		}
@@ -574,10 +577,13 @@ public:
 			LScriptPtr p;
 			p.u8 = &Code->ByteCode[Len];
 			*p.u8++ = Op;
+			if (!a.Valid()) AllocNull(a);
 			LScriptWrite(p.u8, a);
 			p.u8 += sizeof(a);
+			if (!b.Valid()) AllocNull(b);
 			LScriptWrite(p.u8, b);
 			p.u8 += sizeof(b);
+			if (!c.Valid()) AllocNull(c);
 			LScriptWrite(p.u8, c);
 			p.u8 += sizeof(c);
 		}
@@ -1250,8 +1256,7 @@ public:
 				}
 				else
 				{
-					// Non array based assignment
-					LAssert(Cur != Value);
+					// Non array based assignment. Self assignment is a no-op copy.
 					Asm2(n.Tok, IAssign, Cur, Value);
 				}
 			}
@@ -2181,7 +2186,8 @@ public:
 				k.Child.Length())
 			{
 				AllocReg(k.Reg, k.Tok, _FL);
-				AsmExpression(&k.Reg, k.Child, Depth + 1);
+				if (!AsmExpression(&k.Reg, k.Child, Depth + 1))
+					return OnError(k.Tok, "Error creating bytecode for sub-expression.");
 			}
 		}
 

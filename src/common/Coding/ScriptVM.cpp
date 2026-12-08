@@ -517,12 +517,15 @@ public:
 	LString TempPath;
 	bool DebuggerEnabled = false;
 	bool BreakCpp = false;
+	uint8_t *End = NULL;
+	LVariant InvalidRef;
 
 	LVirtualMachinePriv(LVirtualMachine *vm, LVmCallback *callback)
 	{
 		Vm = vm;
 		Callback = callback;
 		ZeroObj(Scope);
+		InvalidRef.Type = GV_NULL;
 	}
 	
 	~LVirtualMachinePriv()
@@ -631,6 +634,56 @@ public:
 		}
 	}
 
+	/// Read a var ref operand, only if it is still inside the bytecode block
+	LVarRef SafeRef(const uint8_t *Ptr)
+	{
+		if (Ptr + sizeof(LVarRef) > End)
+		{
+			LVarRef r;
+			r.Empty();
+			return r;
+		}
+
+		return LScriptRead<LVarRef>(Ptr);
+	}
+
+	/// Resolve a var ref operand, reporting any operand that is out of range
+	LVariant *ResolveOperand(ssize_t Address, bool &Complete)
+	{
+		if (c.u8 + sizeof(LVarRef) > End)
+		{
+			Complete = false;
+			OnException(_FL, Address, "Resolve: operand past end of bytecode");
+			return &InvalidRef;
+		}
+
+		LVarRef r = LScriptRead<LVarRef>(c.u8);
+		c.u8 += sizeof(LVarRef);
+
+		if (r.Scope >= SCOPE_MAX)
+		{
+			Complete = false;
+			OnException(_FL, Address, "Resolve: reference scope out of range");
+			return &InvalidRef;
+		}
+
+		if (r.Index < 0)
+		{
+			Complete = false;
+			OnException(_FL, Address, "Resolve: reference index out of range");
+			return &InvalidRef;
+		}
+
+		if (!Scope[r.Scope])
+		{
+			Complete = false;
+			OnException(_FL, Address, "Resolve: scope is not set");
+			return &InvalidRef;
+		}
+
+		return &Scope[r.Scope][r.Index];
+	}
+
 	void OnException(const char *File, int Line, ssize_t Address, const char *Msg)
 	{
 		if (!Code)
@@ -715,6 +768,7 @@ public:
 		uint8_t *Base = &Code->ByteCode[0];
 		c.u8 = Base;
 		uint8_t *e = c.u8 + Code->ByteCode.Length();
+		End = e;
 
 		LStream *OldLog = Log;
 		if (log)
@@ -786,6 +840,7 @@ public:
 
 		uint8_t *Base = c.u8 = &Code->ByteCode[0];
 		uint8_t *e = c.u8 + Code->ByteCode.Length();
+		End = e;
 
 		Scope[SCOPE_REGISTER] = Reg;
 		Scope[SCOPE_LOCAL] = NULL;
@@ -859,10 +914,7 @@ public:
 					LExecutionStatus Decomp = Decompile(Code->UserContext, Code, Out);
 					f.Close();
 					if (Decomp != ScriptSuccess)
-					{
-						LAssert(!"Decompilation failed.");
 						return ScriptError;
-					}
 
 					if (Debugger)
 					{
@@ -968,6 +1020,7 @@ public:
 		
 		uint8_t *Base = &Code->ByteCode[0];
 		uint8_t *e = Base + Code->ByteCode.Length();
+		End = e;
 		
 		#define ON_EXCEPTION(args) \
 			args.Length(0); \
