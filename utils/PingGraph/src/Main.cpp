@@ -395,6 +395,8 @@ class Worker : public LThread, public LCancel
 	LString host;
 	LTextLog *log;
 	Graph *graph;
+	LMutex subLock;
+	LSubProcess *subPtr = nullptr; // guarded by subLock
 
 public:
 	Worker(LWindow *appWnd, LString hostName, LTextLog *logger, Graph *grapher) :
@@ -402,7 +404,8 @@ public:
 		app(appWnd),
 		host(hostName),
 		log(logger),
-		graph(grapher)
+		graph(grapher),
+		subLock("WorkerSub")
 	{
 		Run();
 	}
@@ -411,6 +414,17 @@ public:
 	{
 		Cancel();
 		WaitForExit();
+	}
+
+	bool Cancel(bool b = true) override
+	{
+		// Killing the ping process unblocks the read in Main() so the
+		// thread can exit promptly instead of hanging the caller.
+		LMutex::Auto lck(&subLock, _FL);
+		LCancel::Cancel(b);
+		if (b && subPtr)
+			subPtr->Kill();
+		return true;
 	}
 
 	void OnLine(LString line)
@@ -457,8 +471,19 @@ public:
 			args = LString::Fmt("%s", host.Get());
 		#endif
 		LSubProcess sub("ping", args);
+		{
+			LMutex::Auto lck(&subLock, _FL);
+			if (IsCancelled())
+				return 0;
+			subPtr = &sub;
+		}
+
 		if (sub.Start())
 		{
+			// Cancel() may have run before the process was started
+			if (IsCancelled())
+				sub.Kill();
+
 			char buf[512];
 			size_t used = 0;
 
@@ -490,6 +515,9 @@ public:
 				else LSleep(10);
 			}
 		}
+
+		LMutex::Auto lck(&subLock, _FL);
+		subPtr = nullptr;
 		return 0;
 	}
 };

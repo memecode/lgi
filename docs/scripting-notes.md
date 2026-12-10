@@ -1,6 +1,6 @@
 # Scripting in Lgi
 
-Source the design below is derived from:
+The design below is derived from:
 - `lgi/trunk/src/common/Coding/ScriptVM.cpp`
 - `lgi/trunk/src/common/Coding/ScriptCompiler.cpp`
 - `lgi/trunk/src/common/Coding/Instructions.h`
@@ -132,105 +132,96 @@ The cursor type `LScriptPtr` (union of `u8/u16/u32/i32/r/fn`) is advanced identi
 - Frame size is fixed at compile time; recursion relies on `Locals` growth rather than a call-depth limit, so deep recursion is bounded by memory rather than by an explicit stack limit.
 - Register count is fixed at 16; large expressions can fail with "out of registers".
 - Instruction semantics for each opcode are spread across one large `switch`; opcode coverage is not uniform (some cases warn, some error, some assert), so behavior varies per opcode.
-- `LVirtualMachine::SetRunMainThread` suggests thread affinity requirements for execution that are not explicit in the instruction design.
 - `ScriptingUnitTests` (`Test.py` + `Scripts`) should be used to verify the assumptions above against actual execution, especially scope resolution, frame handling, and host dispatch.
 
 ## Bug investigation TODO
 
-### Harness first
-- [x] Build `LgiScript` with `-fsanitize=address,undefined -Wall -Wextra`; run the existing `Test.py` suite and record baseline failures. (Done; results in "Findings from investigation so far".)
-- [x] Change `Test.py` to compare per-script expected values instead of only process exit status. The harness compares generated `*.asm` files to golden `*.asm` files and compares normalized golden `*.out` values. It also checks the C++ guard mode.
-- [x] Add a guard in `Resolve()`: validate operand bounds, `Scope < SCOPE_MAX`, `Index >= 0`, and active scope pointers before dereferencing. The guard is active in both execute and decompile paths and reports `Resolve: operand past end of bytecode`, `Resolve: reference scope out of range`, or `Resolve: reference index out of range`.
-
-### Instruction-consumption parity
-- [x] Compare, for each opcode, the bytes consumed by `VM_DECOMP` against the emitted size from `Asm0`–`AsmN` (`1`, `1+4`, `1+8`, `1+12`, `1+4n`), plus opcode-specific extra operands (`u8` type byte for `ICast`, `i32` for jumps, `fn` for `ICallMethod`, `u32`+`u16` for `ICallScript`). This is implemented as operand guards rather than as a separate standalone checker.
-- [x] Ensure `Run()` and `Decompile()` cannot read operand bytes past `Code->ByteCode`. Added `End`, `CheckOperand(n)`, `SafeRef()`, `ResolveOperand()`, and a per-instruction `Complete` flag. If an operand is truncated, the whole instruction exits before the cursor advances past the end.
-- [x] Ensure jump deltas are bounds-checked before modifying `c.u8`. Added `CheckJump(Delta)`. `IJumpZero` now only advances when the jump is taken, and `IJump`/`IJumpZero` check target bounds before adding the delta.
+Open items only. Completed work is in [Resolved](#resolved). Line references were checked against the source on 2026-12-09 and will drift; symbol names are the stable reference.
 
 ### Negative-index aliasing
-- [x] `Asm1`, `Asm2`, `Asm3`, `Asm4`, and `AsmN` now call `AllocNull()` when a `LVarRef` is not valid, so the confirmed emission paths no longer put `Index = -1` directly into bytecode.
 - [ ] Test expression trees that force `AllocNull` on a scope with no variables created. The remaining concern is broader fuzz coverage, not the confirmed emission path.
 
-### CheckParam control flow
-- [x] `CheckParam` expands to `break` (`ScriptVM.cpp:32`), so it cannot exit an argument loop as an instruction-level error. The loop-enclosed `CheckParam(Arg[i] != NULL)` in `ICallMethod` was removed as dead, and instruction-level operand failures now use `Complete` plus `CheckOperand()` so a failed operand exits the whole instruction.
-- [x] `CheckParam(Dst != Src)` rejected self-assignment in `IRef`. The runtime check and the matching compiler `LAssert(Cur != Value)` were removed so `a = a` is allowed as a no-op copy. `SelfAssign.script` covers `a = a` and `b += b`.
-- [x] `IRet` checks the caller's known, non-null, non-register return slot before copying the value. Register destinations and null values remain dynamic; `ReturnTypeMismatch.script` confirms a double return into an int-typed slot fails.
-
 ### Limits and truncation
-- [ ] Frame size and arg count are `uint16` (`LocalScope.Length()` cast in `ScriptCompiler.cpp:3037/3039`, `*p.u16++`); test functions with >65535 locals/args for silent truncation.
+- [ ] Frame size and arg count are `uint16` (`(uint16)LocalScope.Length()` cast in `ScriptCompiler.cpp:3072`; `(uint16)n.Args.Length()` casts at `ScriptCompiler.cpp:1613` and `1734`; `*p.u16++`); test functions with >65535 locals/args for silent truncation.
 - [ ] Register limit is `MAX_REGISTER` 16; test expression trees exceeding it and confirm the compiler error is not a runtime failure.
-- [x] `IJump`/`IJumpZero` jump targets are bounds-checked before the cursor is advanced. Empty `if` bodies execute as a continue when the jump delta is zero; empty `while` bodies are also covered by `EmptyControlBodies.script`.
 - [ ] Only one pending `JumpLoc` exists (`ScriptCompiler.cpp:381`); test nested `if`/`else` and loop-with-`else` cases needing two unresolved jumps at once.
 
 ### Value-model aliasing
-- [ ] `IArrayGet` on `GV_LIST` when `Var == Dst` deletes the item, copies it, then `DeleteObj(t)` (`Instructions.h:888-893`). Test `l[l[0]] = l`, self-assignment, and mutation of a list/hashtable while it is the assignment target.
+- [ ] `IArrayGet` on `GV_LIST` when `Var == Dst` (`case IArrayGet` in `Instructions.h`, around line 1042). The item was copied with `*Var = *t`, which shares list storage, and then `DeleteObj(t)` released that list. Fix applied by detaching a `GV_LIST` item before `DeleteObj`. Still to do: reproduce with a script that reaches the `Var == Dst` path, and test `l[l[0]] = l`, self-assignment, and mutation of a list/hashtable while it is the assignment target.
 - [ ] Test custom-type aliasing (`GV_CUSTOM`) where `Dst` points into `Var->Value.Custom.Data` of the same instance.
-- [ ] Test `GV_STRING` index reads with out-of-range/negative indices (`Instructions.h:920-938`).
+- [ ] Test `GV_STRING` index reads with out-of-range/negative indices (in the `IArrayGet` case, `Instructions.h`).
 
 ### Argument-pointer lifetime
-- [ ] `LScriptArguments` is `LArray<LVariant*>` (`Variant.h:468`) holding raw pointers into `Locals`. Test a host function that keeps args while a nested script call grows `Locals`, and a callback path (`ScriptingPriv.h:447`, which creates a second `LVirtualMachine`) that shares state.
-- [ ] Test `ArgsOut` (`ScriptVM.cpp:1171`) when the caller's `LScriptArguments` entries point into a frame that is popped by `IRet`.
+- [ ] `LScriptArguments` is `LArray<LVariant*>` (`Variant.h:468`) holding raw pointers into `Locals`. Test a host function that keeps args while a nested script call grows `Locals`, and the `LVirtualMachine(LVirtualMachine *vm)` constructor (`ScriptingPriv.h:477`) to confirm what state a second VM shares with the first.
+- [ ] Test `ArgsOut` (`ScriptVM.cpp:1229`, `ArgsOutput`) when the caller's `LScriptArguments` entries point into a frame that is popped by `IRet`.
 
 ### Debugger
-- [ ] `LVirtualMachine::BreakPoint(const char *File, int Line, bool)` is a stub returning `false` (`ScriptVM.cpp:1227`), and `BreakExecution()` returns `false` (`ScriptVM.cpp:1216`). Confirm whether these are unimplemented or intentionally no-ops.
-- [ ] `BreakPts` is keyed by address only (`ScriptVM.cpp:1232`); test two `LCompiledCode` instances in one VM sharing the same bytecode offset.
-- [ ] Only 10 `DebugInfo()` call sites exist for 44 instruction cases; find opcodes emitted without debug mapping, then check that `OnException`/`AddrToSourceRef` reports the wrong source line for them.
-- [ ] Test `RunStepLine`/`RunStepOut` across host calls (`ON_EXCEPTION`, `Instructions.h:972`).
+- [ ] `LVirtualMachine::BreakPoint(const char *File, int Line, bool Add)` is a stub returning `false` (`ScriptVM.cpp:1285`), and `BreakExecution()` returns `false` (`ScriptVM.cpp:1274`). Confirm whether these are unimplemented or intentionally no-ops.
+- [ ] `BreakPts` is an `LArray<ssize_t>` keyed by address only (`ScriptVM.cpp:516`); test two `LCompiledCode` instances in one VM sharing the same bytecode offset.
+- [ ] `Instructions.h` has 26 `AddrToSourceRef` call sites for 45 `case I...` labels. Find opcodes emitted without source mapping, then check whether `OnException`/`AddrToSourceRef` reports the wrong source line for them.
+- [ ] Test `RunStepLine`/`RunStepOut` across host calls (`ON_EXCEPTION` uses in `Instructions.h`).
 
 ### Strict aliasing
 - [ ] `LScriptPtr` is a union used to both write and read the same buffer (`u8`/`u16`/`u32`/`i32`/`r`/`fn`); build with `-O2 -fstrict-aliasing` and check for miscompared instruction reads. `CheckParam(RetVar->Type == ReturnValue->Type)`-style comparisons on union-aliased memory are the risk point.
 
 ### Coverage gaps
-- [ ] Enumerate opcodes from the `ScriptingPriv.h` macro table and mark which have no test script; currently 14 scripts in `test/ScriptingUnitTests/Scripts`.
-- [ ] Add tests for: forward function calls resolved by `Fixups` (`ScriptCompiler.cpp:3543`), calls to undefined functions, arg-count mismatch, `struct` method frame size, `extern`/FFI dispatch, and `#define` handling.
+- [ ] Enumerate opcodes from the `ScriptingPriv.h` macro table and mark which have no test script; currently 18 scripts in `test/ScriptingUnitTests/Scripts`.
+- [ ] Add tests for: forward function calls resolved by `Fixups` (`ScriptCompiler.cpp:3580`), calls to undefined functions, arg-count mismatch, `struct` method frame size, `extern`/FFI dispatch, and `#define` handling.
 
 ### Reference differential
 - [ ] Implement a small tree-walking interpreter over the same `Node` semantics in Python, and fuzz random scripts against it with value-level comparison. This finds semantic bugs that exit-status-only tests cannot.
 
-## Findings from investigation so far
+## Resolved
 
-### Harness
-- `Test.py` runs the executable in its own directory, so `LgiScript.lr8` resolves without the resource dialog (`src/common/Resource/LgiRes.cpp:410`). `LGISCRIPT` overrides the executable path, and `LGISCRIPT_GOLDEN_DIR` can point to locally regenerated goldens without committing them.
-- `Test.py` now runs scripts from temp copies, compares generated `*.asm` output against golden `*.asm` files, compares normalized golden `*.out` values, and checks guard output from `LGISCRIPT_GUARD`.
-- Current normalized golden run passes all scripts against `/tmp/kilo/goldens/Scripts`, with `DateTime` skipped as dynamic/environment-dependent output.
-- Normalization covers dynamic or environment-dependent output: `CurScript:` paths, harness script paths, object pointer addresses, harness directory listings, `Read file got` byte counts, and skipped `DateTime` output.
-- Sanitized runs need `-nch`: the crash-handler path search in `LApp` aborts under ASan (see below).
-- Strings include files and dynamic script hosts are supported: the harness copies `resources/` beside temp scripts, `CurrentScript()` reports the compiled script filename through the active VM, and custom `New("type", count)` allocates from compiled custom-type definitions.
+Fixed items, grouped by area. Harness and regression-script status is in [Test harness status](#test-harness-status).
 
-### Resolved
-- `CheckParam(Dst != Src)` in `IRef` rejected `a = a` while `a += a` through `IAdd` was allowed. Fixed: runtime self-assignment is treated as a no-op copy, and the compiler's `LAssert(Cur != Value)` was removed. `SelfAssign.script` covers both.
-- `Asm1`, `Asm2`, `Asm3`, `Asm4`, and `AsmN` could leave unresolved `LVarRef` values with `Index = -1` in bytecode. Fixed by adding `AllocNull()` guards before emitting refs.
-- `Resolve()` had no bounds guard against `SCOPE_MAX`, negative `Index`, or unset scopes. Fixed by `ResolveOperand()`, `SafeRef()`, `End`, and per-instruction `Complete` propagation.
-- `Run()` and `Decompile()` only bounded `c.u8` at the top of the instruction loop. Fixed by `CheckOperand(n)` so truncated operand reads report `Operand read past end of bytecode` and exit before the cursor advances past `e`.
-- The `ICallMethod` argument loop had a dead `CheckParam(Arg[i] != NULL)` site. Fixed by removing the dead loop `CheckParam`; instruction-level operand failures now exit the whole instruction through `Complete`.
-- `IUnaryPlus` had no executable case. Fixed by adding the case in `Instructions.h`. `UnaryPlus.script` exercises int, double, and zero unary plus through `Test.py`.
-- `IJumpZero` could advance `c.u8` even when the conditional jump was not taken. Fixed by making the jump advance only inside the `if (!Exp->CastInt32())` branch and bounds-checking the target with `CheckJump(Jmp)`.
-- `Test.py` now uses normalized golden output values for environment-dependent lines. It ignores script paths in `CurScript:` lines, harness file paths, dynamic object pointers, harness directory listings, byte-count output, and skips `DateTime` as dynamic output.
-- ASan startup finding resolved by hardening path/array alias handling: `LArray::operator=` now rejects direct self-assignment, and `Path::operator+=` snapshots `a` before appending. `-nch` and normal crash-handler startup both pass an ASan-only smoke run. The exact heap-use-after-free from `src/linux/Lgi/App.cpp:422` did not reproduce in the clean ASan build; retain the alias hardening and Path regression test as a defensive fix.
-- Fixed UBSan misaligned bytecode fields: bytecode compilation, fix-ups, VM execution, decompilation, and GType member access now use `memcpy`-based `LScriptRead`/`LScriptWrite` helpers instead of dereferencing `LVarRef*`, `LFunc*`, `int32*`, `uint32_t*`, or `double*` at potentially unaligned offsets. ASan+UBSan runs of `ExpressionTest` and `FunctionScope` pass with `-nch`.
-- Fixed: `IJumpZero` accepts a zero jump delta. An empty `if` body has no bytecode after the conditional jump field, so zero means continue at the next instruction. This is now covered by `EmptyControlBodies.script`.
-- Fixed: `IRet` checks known, non-null, non-register caller slots before copying the returned value, avoiding checks against untyped outputs and reused temporary registers. `ReturnTypeMismatch.script` verifies that a double return into an int-typed slot raises an execution error.
+### Test harness
+- `Test.py` compares per-script expected values instead of only exit status: generated `*.asm` against golden `*.asm`, normalized golden `*.out` values, and guard output. It runs scripts from temp copies.
+- Normalization ignores environment-dependent output: `CurScript:` paths, harness script paths, object pointer addresses, harness directory listings, `Read file got` byte counts, and `DateTime` output (skipped).
+- Sanitized runs need `-nch`: the crash-handler path search in `LApp` aborts under ASan.
 
-### Implemented fixes and current harness status
-- `Instructions.h` now has instruction-level guard macros: `CheckOperand(n)` for operand reads, `CheckJump(Delta)` for jump targets, `Complete` for propagating operand failures out of the whole instruction, `SafeRef()` for safe ref reads, and bounds-safe `LScriptRef(n)`.
-- `ScriptVM.cpp` has `End`, `InvalidRef`, `SafeRef`, `ResolveOperand()`, and scope/index guards. `Resolve()` is an expression in `VM_EXECUTE` that calls `ResolveOperand(..., Complete)`, while `VM_DECOMP` uses statement-based `CheckOperand()` and `SafeRef()`.
-- `ScriptCompiler.cpp` prevents invalid `LVarRef` values from reaching bytecode through `AllocNull()`, propagates sub-expression failure, and allows self assignment as a no-op copy.
-- `ScriptingPriv.h` makes `LVarRef::GetStr()` bounds-safe and returns `BadScope` for out-of-range scopes.
-- `include/lgi/common/Scripting.h` exposes `GetByteCode()` so the test harness can corrupt compiled bytecode for guard tests.
-- `test/ScriptingUnitTests/src/Main.cpp` adds `--guards`, running:
-  - truncated bytecode after opcode, expected `Operand read past end of bytecode`
-  - invalid `LVarRef` scope, expected `Resolve: reference scope out of range`
-  - invalid `LVarRef` index, expected `Resolve: reference index out of range`
-- `Test.py` compares normalized `*.asm` and `*.out` goldens, checks guard output, and supports `LGISCRIPT_GOLDEN_DIR` for locally generated goldens. Goldens are intentionally not committed.
-- `Test.py` guard checks require a non-`_DEBUG` `LGISCRIPT_GUARD` binary when `LGISCRIPT` is a Debug binary, because the Debug decomp path writes guard messages into generated `.asm` files instead of stdout.
-- Current local parity command:
+### Bytecode and operand guards
+- `Resolve()` had no bounds guard against `SCOPE_MAX`, negative `Index`, or unset scopes. Added `ResolveOperand()`, `SafeRef()`, `End`, and per-instruction `Complete` propagation. Guard messages: `Resolve: operand past end of bytecode`, `Resolve: reference scope out of range`, `Resolve: reference index out of range`.
+- `Run()` and `Decompile()` only bounded `c.u8` at the top of the loop. Added `CheckOperand(n)`, so truncated operands report `Operand read past end of bytecode` and exit before the cursor passes `e`.
+- Bytes consumed by `VM_DECOMP` now match the size emitted by `Asm0`–`AsmN` (`1`, `1+4`, `1+8`, `1+12`, `1+4n`) plus opcode-specific operands (`u8` for `ICast`, `i32` for jumps, `fn` for `ICallMethod`, `u32`+`u16` for `ICallScript`). Implemented as operand guards rather than a standalone checker.
+- Jump deltas are bounds-checked before modifying `c.u8` via `CheckJump(Delta)`. `IJump`/`IJumpZero` check target bounds before applying the delta.
+- `IJumpZero` advances only when the jump is taken, and accepts a zero delta: an empty `if` body has no bytecode after the jump field, so zero means continue. Covered by `EmptyControlBodies.script`, which also covers empty `while` bodies.
+
+### Negative-index aliasing
+- `Asm1`–`AsmN` now call `AllocNull()` when a `LVarRef` is invalid, so confirmed emission paths no longer write `Index = -1` into bytecode.
+
+### Control flow and assignment
+- `CheckParam` expands to `break` (`ScriptVM.cpp:32`), so it cannot exit an argument loop. The dead `CheckParam(Arg[i] != NULL)` in the `ICallMethod` argument loop was removed; operand failures now exit the whole instruction via `Complete` and `CheckOperand()`.
+- `CheckParam(Dst != Src)` in `IRef` rejected `a = a` while `a += a` was allowed. Self-assignment is now a no-op copy and the compiler's `LAssert(Cur != Value)` was removed. Covered by `SelfAssign.script`.
+- `IRet` checks the caller's known, non-null, non-register return slot before copying. Register destinations and null values remain dynamic. Covered by `ReturnTypeMismatch.script`.
+
+### Opcodes and memory
+- `IUnaryPlus` had no executable case; added in `Instructions.h`. Covered by `UnaryPlus.script`.
+- UBSan misaligned bytecode fields: bytecode compilation, fix-ups, VM execution, decompilation, and GType member access now use `memcpy`-based `LScriptRead`/`LScriptWrite` helpers instead of dereferencing `LVarRef*`, `LFunc*`, `int32*`, `uint32_t*`, or `double*` at unaligned offsets. ASan+UBSan runs of `ExpressionTest` and `FunctionScope` pass with `-nch`.
+- ASan startup: `LArray::operator=` rejects direct self-assignment (`Array.h:268`), and `Path::operator+=` copies its argument before appending (`File.h:551`). The heap-use-after-free cited at `src/linux/Lgi/App.cpp:422` did not reproduce in the clean ASan build; the alias hardening is kept as a defensive fix.
+
+### Implementation summary
+- `Instructions.h`: guard macros `CheckOperand(n)`, `CheckJump(Delta)`, `Complete`, `SafeRef()`, and bounds-safe `LScriptRef(n)`.
+- `ScriptVM.cpp`: `End`, `InvalidRef`, `SafeRef`, `ResolveOperand()`, and scope/index guards. `Resolve()` in `VM_EXECUTE` calls `ResolveOperand(..., Complete)`; `VM_DECOMP` uses `CheckOperand()` and `SafeRef()`.
+- `ScriptCompiler.cpp`: `AllocNull()` keeps invalid `LVarRef` values out of bytecode, sub-expression failure propagates, and self-assignment is allowed.
+- `ScriptingPriv.h`: `LVarRef::GetStr()` is bounds-safe and returns `BadScope` for out-of-range scopes.
+- `include/lgi/common/Scripting.h`: exposes `GetByteCode()` so the harness can corrupt bytecode for guard tests.
+- `test/ScriptingUnitTests/src/Main.cpp`: `--guards` runs truncated bytecode, invalid scope, and invalid index cases.
+
+## Test harness status
+
+- The last recorded normalized golden run passed all scripts against a locally generated golden directory, with `DateTime` skipped. It was not re-run for this update.
+- Goldens are not committed. `LGISCRIPT_GOLDEN_DIR` points to a local golden directory, and `LGISCRIPT` overrides the executable path. `Test.py` runs the executable from its own directory so `LgiScript.lr8` resolves (`src/common/Resource/LgiRes.cpp:409`).
+- Guard checks require a non-`_DEBUG` `LGISCRIPT_GUARD` binary when `LGISCRIPT` is a Debug binary, because the Debug decomp path writes guard messages into generated `.asm` files instead of stdout.
+- Dynamic script hosts are supported: the harness copies `resources/` beside temp scripts, `CurrentScript()` reports the compiled script filename through the active VM, and custom `New("type", count)` allocates from compiled custom-type definitions.
+- Parity command (replace the placeholders with local paths; `LGISCRIPT_GUARD` defaults to `build/test/ScriptingUnitTests/LgiScript` under the repo root):
   ```sh
-  LGISCRIPT=/tmp/kilo/build-debug/test/ScriptingUnitTests/LgiScript \
-  LGISCRIPT_GUARD=/home/matthew/code/lgi/trunk/build/test/ScriptingUnitTests/LgiScript \
-  LGISCRIPT_GOLDEN_DIR=/tmp/kilo/goldens/Scripts \
+  LGISCRIPT=<debug-build>/test/ScriptingUnitTests/LgiScript \
+  LGISCRIPT_GUARD=<release-build>/test/ScriptingUnitTests/LgiScript \
+  LGISCRIPT_GOLDEN_DIR=<golden-dir> \
   python3 test/ScriptingUnitTests/Test.py
   ```
-- Current regression scripts:
+- Regression scripts:
   - `SelfAssign.script`: self assignment and self add.
   - `UnaryPlus.script`: executable `IUnaryPlus` case for int, double, and zero.
   - `ReturnTypeMismatch.script`: double return into int-typed slot raises an execution error.

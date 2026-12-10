@@ -1072,6 +1072,9 @@ case IArrayGet:
 					if (Var->Value.Lst->Delete(t))
 					{
 						*Var = *t;
+						// List copies share storage, so detach t before DeleteObj releases it.
+						if (t->Type == GV_LIST)
+							t->Type = GV_NULL;
 						DeleteObj(t);
 					}
 					else CheckParam(!"List delete failed.");
