@@ -867,5 +867,8 @@ public:
 };
 
 void FlattenQuadratic(LPointF *&Out, LPointF &p1, LPointF &p2, LPointF &p3, int Steps);
+#ifdef LGI_UNIT_TESTS
+LgiExtern
+#endif
 void FlattenCubic(LPointF *&Out, LPointF &p1, LPointF &p2, LPointF &p3, LPointF &p4, int Steps);
 
