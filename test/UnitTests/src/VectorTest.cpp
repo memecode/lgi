@@ -395,19 +395,24 @@ bool TestOpaqueBgrxFormat()
 		auto row = reinterpret_cast<LBgra32*>(dc[y]);
 		for (int x = 0; x < dc.X(); x++)
 		{
-			row[x].r = row[x].g = row[x].b = 0;
-			row[x].a = 0;
+			row[x].r = 32;
+			row[x].g = 64;
+			row[x].b = 200;
+			row[x].a = x < 4 ? 0 : x < 8 ? 128 : 255;
 		}
 	}
 	{
 		auto vector = dc.Vec();
-		if (!vector || reinterpret_cast<LBgra32*>(dc[0])[0].a != 255)
+		if (!vector)
 			return false;
 		vector.Rect(2, 2, 8, 8);
 		vector.Fill(LColour(255, 0, 0, 128));
 	}
-	auto pixel = reinterpret_cast<LBgra32*>(dc[5])[5];
-	return pixel.r == 128 && pixel.g == 0 && pixel.b == 0 && pixel.a == 255;
+	auto row = reinterpret_cast<LBgra32*>(dc[5]);
+	for (int x : {3, 5, 8})
+		if (row[x].r != 144 || row[x].g != 32 || row[x].b != 100)
+			return false;
+	return true;
 }
 
 #if !defined(HAIKU)
