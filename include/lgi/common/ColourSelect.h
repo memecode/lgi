@@ -33,5 +33,6 @@ public:
 	void Value(LColour c);
 	void OnPaint(LSurface *pDC);
 	bool OnLayout(LViewLayoutInfo &Inf);
+	void OnAttach();
 };
 

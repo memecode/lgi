@@ -83,9 +83,17 @@ LColourSelect::LColourSelect(LArray<LColour> *cols) :
 {
 	c.Rgb(0, 0, 255);
 
-	SetPopup(new LColourSelectPopup(this));
 	if (cols)
-		SetColourList(cols);
+		Presets = *cols;
+}
+
+void LColourSelect::OnAttach()
+{
+	if (!GetPopup())
+	{
+		SetPopup(new LColourSelectPopup(this));
+		SetColourList();
+	}
 }
 
 void LColourSelect::SetColourList(LArray<LColour> *cols)
