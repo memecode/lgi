@@ -17,6 +17,9 @@
 //
 // Header only so it does not need to be added to platform makefiles/project files.
 
+#undef min
+#undef max
+
 namespace TableGrid
 {
     struct MinMax
