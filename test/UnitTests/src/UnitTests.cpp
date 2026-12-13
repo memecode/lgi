@@ -10,6 +10,9 @@ void UnitTests()
 	Tests.Add(new LAutoPtrTest);
 	Tests.Add(new LCssTest);
 	Tests.Add(new LMatrixTest);
+	#if defined WINNATIVE
+	Tests.Add(new LFileLockTest);
+	#endif
 	Tests.Add(new LPathTest);
 	Tests.Add(new LVectorTest);
 	#if defined WINNATIVE

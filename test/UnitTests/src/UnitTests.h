@@ -43,6 +43,13 @@ DECL_TEST(NetworkTests);
 DECL_TEST(XmlTest);
 
 #if defined WINNATIVE
+class LFileLockTest : public UnitTest
+{
+public:
+	LFileLockTest() : UnitTest("LFileLockTest") {}
+	bool Run() override;
+};
+
 class LSkinTest : public UnitTest
 {
 public:
