@@ -792,11 +792,10 @@ LMessage::Param LView::OnEvent(LMessage *Msg)
 		}
 		case M_DND_END:
 		{
-
 			if (auto target = DropTarget())
 				target->OnDragExit();
 
-			LgiTrace("%s:%i - M_DND_EXIT for %s\n", _FL, GetClass());
+			// LgiTrace("%s:%i - M_DND_EXIT for %s\n", _FL, GetClass());
 			break;
 		}
 		case M_DND_ENTER:
@@ -804,7 +803,7 @@ LMessage::Param LView::OnEvent(LMessage *Msg)
 			if (auto target = DropTarget())
 				target->OnDragEnter();
 
-			LgiTrace("%s:%i - M_DND_ENTER for %s\n", _FL, GetClass());
+			// LgiTrace("%s:%i - M_DND_ENTER for %s\n", _FL, GetClass());
 			break;
 		}
 	}

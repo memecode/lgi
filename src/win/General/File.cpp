@@ -1479,6 +1479,8 @@ public:
 	bool		Swap = false;
 	bool		Status = false;
 	DWORD		LastError = 0;
+	bool		Locked = false;
+	uint64		LockLen = 0;
 
 	// Threading check stuff
 	OsThreadId	CreateId = LThread::InvalidId;
@@ -1674,6 +1676,8 @@ int LFile::Open(const char *File, int Mode)
 		{
 			d->Attributes = Mode;
 			d->Name = File;
+			d->Locked = false;
+			d->LockLen = 0;
 
 			Status = true;
 			d->Status = true;
@@ -1694,6 +1698,102 @@ int LFile::GetError()
 	return d->LastError;
 }
 
+bool LFile::Lock()
+{
+	if (!ValidHandle(d->hFile))
+	{
+		d->LastError = ERROR_INVALID_PARAMETER;
+		d->Status = false;
+		if (onErrorCb)
+		{
+			LError err(d->LastError);
+			onErrorCb(err);
+		}
+		return false;
+	}
+
+	LARGE_INTEGER size = {};
+	if (!GetFileSizeEx(d->hFile, &size))
+	{
+		d->LastError = GetLastError();
+		d->Status = false;
+		if (onErrorCb)
+		{
+			LError err(d->LastError);
+			onErrorCb(err);
+		}
+		return false;
+	}
+
+	d->LockLen = size.QuadPart ? (uint64)size.QuadPart : 1;
+	d->Locked = true;
+
+	OVERLAPPED o = {};
+	BOOL ok = LockFileEx(d->hFile,
+		LOCKFILE_EXCLUSIVE_LOCK | LOCKFILE_FAIL_IMMEDIATELY,
+		0,
+		(DWORD)(d->LockLen & 0xffffffff),
+		(DWORD)(d->LockLen >> 32),
+		&o);
+	if (!ok)
+	{
+		d->LastError = GetLastError();
+		d->Status = false;
+		d->Locked = false;
+		d->LockLen = 0;
+		if (onErrorCb)
+		{
+			LError err(d->LastError);
+			onErrorCb(err);
+		}
+		return false;
+	}
+
+	d->LastError = 0;
+	d->Status = true;
+	return true;
+}
+
+bool LFile::Unlock()
+{
+	if (!ValidHandle(d->hFile))
+	{
+		d->LastError = ERROR_INVALID_PARAMETER;
+		d->Status = false;
+		if (onErrorCb)
+		{
+			LError err(d->LastError);
+			onErrorCb(err);
+		}
+		return false;
+	}
+
+	if (!d->Locked)
+		return false;
+
+	OVERLAPPED o = {};
+	if (!UnlockFileEx(d->hFile,
+		0,
+		(DWORD)(d->LockLen & 0xffffffff),
+		(DWORD)(d->LockLen >> 32),
+		&o))
+	{
+		d->LastError = GetLastError();
+		d->Status = false;
+		if (onErrorCb)
+		{
+			LError err(d->LastError);
+			onErrorCb(err);
+		}
+		return false;
+	}
+
+	d->LastError = 0;
+	d->Status = true;
+	d->Locked = false;
+	return true;
+}
+
 int LFile::Close()
 {
 	int Status = false;
@@ -1703,6 +1803,8 @@ int LFile::Close()
 	{
 		::CloseHandle(d->hFile);
 		d->hFile = INVALID_HANDLE;
+		d->Locked = false;
+		d->LockLen = 0;
 	}
 
 	d->Name.Empty();

@@ -9,6 +9,11 @@
 */
 
 /****************************** Includes **********************************/
+#include <errno.h>
+#include <fcntl.h>
+#if !defined(F_SETLK)
+#include <sys/file.h>
+#endif
 #include <pwd.h>
 
 #include "Path.h"
@@ -1008,6 +1013,7 @@ public:
 	int Status;
 	int Attributes;
 	int ErrorCode;
+	bool Locked = false;
 	
 	LFilePrivate()
 	{
@@ -1055,6 +1061,108 @@ int LFile::GetError()
 	return d->ErrorCode;
 }
 
+bool LFile::Lock()
+{
+	if (!IsOpen())
+	{
+		d->ErrorCode = LErrorInvalidParam;
+		d->Status = false;
+		if (onErrorCb)
+		{
+			LError err(d->ErrorCode);
+			onErrorCb(err);
+		}
+		return false;
+	}
+
+#ifdef F_SETLK
+	struct flock fl = {};
+	fl.l_type = F_WRLCK;
+	fl.l_whence = SEEK_SET;
+	fl.l_start = 0;
+	fl.l_len = 0;
+	if (fcntl(d->hFile, F_SETLK, &fl) != 0)
+	{
+		d->ErrorCode = errno;
+		d->Status = false;
+		if (onErrorCb)
+		{
+			LError err(d->ErrorCode);
+			onErrorCb(err);
+		}
+		return false;
+	}
+#else
+	if (flock(d->hFile, LOCK_EX | LOCK_NB) != 0)
+	{
+		d->ErrorCode = errno;
+		d->Status = false;
+		if (onErrorCb)
+		{
+			LError err(d->ErrorCode);
+			onErrorCb(err);
+		}
+		return false;
+	}
+#endif
+
+	d->ErrorCode = 0;
+	d->Status = true;
+	d->Locked = true;
+	return true;
+}
+
+bool LFile::Unlock()
+{
+	if (!IsOpen())
+	{
+		d->ErrorCode = LErrorInvalidParam;
+		d->Status = false;
+		if (onErrorCb)
+		{
+			LError err(d->ErrorCode);
+			onErrorCb(err);
+		}
+		return false;
+	}
+
+#ifdef F_SETLK
+	struct flock fl = {};
+	fl.l_type = F_UNLCK;
+	fl.l_whence = SEEK_SET;
+	fl.l_start = 0;
+	fl.l_len = 0;
+	if (fcntl(d->hFile, F_SETLK, &fl) != 0)
+	{
+		d->ErrorCode = errno;
+		d->Status = false;
+		if (onErrorCb)
+		{
+			LError err(d->ErrorCode);
+			onErrorCb(err);
+		}
+		return false;
+	}
+#else
+	if (flock(d->hFile, LOCK_UN) != 0)
+	{
+		d->ErrorCode = errno;
+		d->Status = false;
+		if (onErrorCb)
+		{
+			LError err(d->ErrorCode);
+			onErrorCb(err);
+		}
+		return false;
+	}
+#endif
+
+	d->ErrorCode = 0;
+	d->Status = true;
+	d->Locked = false;
+	return true;
+}
+
 bool LFile::IsOpen()
 {
 	return ValidHandle(d->hFile);
@@ -1095,6 +1203,7 @@ int LFile::Open(const char *File, int Mode)
 			}
 			Status = true;
 			d->Status = true;
+			d->Locked = false;
 
 			#if DEBUG_OPEN_FILES			
 			if (Lck.Lock(_FL))
@@ -1135,6 +1244,7 @@ int LFile::Close()
 	{
 		close(d->hFile);
 		d->hFile = INVALID_HANDLE;
+		d->Locked = false;
 		DeleteArray(d->Name);
 
 		#if DEBUG_OPEN_FILES

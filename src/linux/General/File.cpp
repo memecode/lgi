@@ -1582,6 +1582,7 @@ public:
 	int ErrorCode = 0;
 	bool warn = true;
 	OsThreadId thread = 0;
+	bool Locked = false;
 
 	~LFilePrivate()
 	{
@@ -1625,6 +1626,82 @@ OsFile LFile::Handle()
 int LFile::GetError()
 {
 	return d->ErrorCode;
+}
+
+bool LFile::Lock()
+{
+	if (!IsOpen())
+	{
+		d->ErrorCode = LErrorInvalidParam;
+		d->Status = false;
+		if (onErrorCb)
+		{
+			LError err(d->ErrorCode);
+			onErrorCb(err);
+		}
+		return false;
+	}
+
+	struct flock fl = {};
+	fl.l_type = F_WRLCK;
+	fl.l_whence = SEEK_SET;
+	fl.l_start = 0;
+	fl.l_len = 0;
+
+	if (fcntl(d->hFile, F_SETLK, &fl) != 0)
+	{
+		d->ErrorCode = errno;
+		d->Status = false;
+		if (onErrorCb)
+		{
+			LError err(d->ErrorCode);
+			onErrorCb(err);
+		}
+		return false;
+	}
+
+	d->ErrorCode = 0;
+	d->Status = true;
+	d->Locked = true;
+	return true;
+}
+
+bool LFile::Unlock()
+{
+	if (!IsOpen())
+	{
+		d->ErrorCode = LErrorInvalidParam;
+		d->Status = false;
+		if (onErrorCb)
+		{
+			LError err(d->ErrorCode);
+			onErrorCb(err);
+		}
+		return false;
+	}
+
+	struct flock fl = {};
+	fl.l_type = F_UNLCK;
+	fl.l_whence = SEEK_SET;
+	fl.l_start = 0;
+	fl.l_len = 0;
+
+	if (fcntl(d->hFile, F_SETLK, &fl) != 0)
+	{
+		d->ErrorCode = errno;
+		d->Status = false;
+		if (onErrorCb)
+		{
+			LError err(d->ErrorCode);
+			onErrorCb(err);
+		}
+		return false;
+	}
+
+	d->ErrorCode = 0;
+	d->Status = true;
+	d->Locked = false;
+	return true;
 }
 
 bool LFile::IsOpen()
@@ -1717,6 +1794,7 @@ int LFile::Close()
 	{
 		close(d->hFile);
 		d->hFile = INVALID_HANDLE;
+		d->Locked = false;
 		DeleteArray(d->Name);
 
 #if DEBUG_OPEN_FILES

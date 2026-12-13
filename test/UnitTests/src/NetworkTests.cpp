@@ -40,9 +40,7 @@ bool NetworkTests::Run()
 						"	for <fret@memecode.com>; Thu, 27 Apr 2023 19:59:56 +0000 (GMT)\r\n"
 						"Content-Type: multipart/alternative; boundary=\"_----------=_MCPart_2128447118\"";
 	
-	auto ExpectedReceived = "from localhost (localhost [127.0.0.1])\n"
-							" by mail145.atl271.mcdlv.net (Mailchimp) with ESMTP id 4Q6mmX4djgzDSH7tT\n"
-							" for <fret@memecode.com>; Thu, 27 Apr 2023 19:59:56 +0000 (GMT)";
+	auto ExpectedReceived = "from localhost (localhost [127.0.0.1]) by mail145.atl271.mcdlv.net (Mailchimp) with ESMTP id 4Q6mmX4djgzDSH7tT for <fret@memecode.com>; Thu, 27 Apr 2023 19:59:56 +0000 (GMT)";
 
 	LAutoString h1(InetGetHeaderField(Headers, "Received"));
 	// LgiTrace("h1='%s'\n", LString::Escape(h1).Get());
@@ -50,7 +48,7 @@ bool NetworkTests::Run()
 		return FAIL(_FL, "InetGetHeaderField returned wrong value.");
 
 	auto h2 = LGetHeaderField(Headers, "Received");
-	if (Strcmp(h1.Get(), ExpectedReceived))
+	if (Strcmp(h2.Get(), ExpectedReceived))
 		return FAIL(_FL, "LGetHeaderField returned wrong value.");
 
 	auto ExpectedType = "multipart/alternative; boundary=\"_----------=_MCPart_2128447118\"";
@@ -66,6 +64,9 @@ bool NetworkTests::Run()
 	auto h5 = LGetSubField(h3, "boundary");
 	if (Strcmp(h5.Get(), ExpectedBoundary))
 		return FAIL(_FL, "LGetSubField returned wrong value.");
+
+	if (!LSocketUnitTests())
+		return FAIL(_FL, "LSocketUnitTests failed.");
 
 	return true;
 }

@@ -402,6 +402,13 @@ public:
 	/// Returns the most recent error code encountered.
 	int GetError();
 	
+	/// \brief Takes a non-blocking exclusive advisory lock on the open file.
+	/// \return true if the lock was acquired.
+	bool Lock();
+	
+	/// Releases the advisory lock taken by Lock().
+	bool Unlock();
+	
 	/// Closes the file.
 	int Close() override;
 	

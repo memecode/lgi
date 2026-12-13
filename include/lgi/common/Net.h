@@ -94,6 +94,7 @@ LgiExtern LString LGetSubField(LString HeaderValue, const char *Field);
 /// Set a header value
 LgiExtern bool LSetHeaderFeild(LString &headers, LString field, LString value, int wrapAt = 76);
 LgiFunc bool LHeaderUnitTests();
+LgiFunc bool LSocketUnitTests();
 
 /// Make md5 hash
 LgiFunc void MDStringToDigest
@@ -208,6 +209,15 @@ public:
 
 	/// Binds and listens on a given port for an incomming connection.
 	bool Listen(int Port = 0) override;
+	/// Open, connect, to an AF_UNIX socket path.
+	bool OpenPath(const char *Path);
+
+	/// Bind to an AF_UNIX socket path.
+	bool BindPath(const char *Path);
+
+	/// Bind and listen on an AF_UNIX socket path. Does not remove an existing
+	/// name; only the holder of the lock should delete stale names.
+	bool ListenPath(const char *Path);
 	
 	/// Accepts an incomming connection and connects the socket you pass in to the remote host.
 	bool Accept

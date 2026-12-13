@@ -29,6 +29,7 @@
  	#include <stdio.h>
 	#include <stdlib.h>
 	#include <ras.h>
+	#include <afunix.h>
 
 	typedef HOSTENT HostEnt;
 	typedef int socklen_t;
@@ -42,6 +43,10 @@
 	#endif
 	#ifndef EISCONN
 		#define EISCONN			WSAEISCONN
+	#endif
+
+	#ifndef ENOENT
+		#define ENOENT ERROR_FILE_NOT_FOUND
 	#endif
 
 	#define OsAddr				S_un.S_addr
@@ -104,6 +109,8 @@
 	#include <errno.h>
 	#include <netinet/tcp.h>
 	#include <ifaddrs.h>
+	#include <sys/un.h>
+	#include <stddef.h>
 
 	#define SOCKET_ERROR -1
 	#define LPrintSock "%x"
@@ -321,6 +328,7 @@ public:
 	uint32_t NoDelay	: 1;
 	uint32_t Udp		: 1;
 	uint32_t Broadcast	: 1;
+	uint32_t Unix		: 1;
 
 	int			Timeout		= -1;
 	int			LastError	= 0;
@@ -347,6 +355,7 @@ public:
 		NoDelay   = false;
 		Udp       = false;
 		Broadcast = false;
+		Unix      = false;
 	}
 
 	~LSocketImplPrivate()
@@ -614,8 +623,11 @@ void LSocket::IsDelayed(bool Delay)
 	{
 		d->NoDelay = NoDelay;
 	
-		option_t i = d->NoDelay != 0;
-		setsockopt(d->Socket, IPPROTO_TCP, TCP_NODELAY, (const char*)&i, sizeof(i));
+		if (!d->Unix)
+		{
+			option_t i = d->NoDelay != 0;
+			setsockopt(d->Socket, IPPROTO_TCP, TCP_NODELAY, (const char*)&i, sizeof(i));
+		}
 	}
 }
 
@@ -1064,6 +1076,223 @@ bool LSocket::Listen(int Port)
 	return true;
 }
 
+static bool ConnectToSocket(LSocket &sock, LSocketImplPrivate *d, const sockaddr *Addr, socklen_t Length)
+{
+	bool Block = sock.IsBlocking();
+	d->SetBlocking(false);
+
+	uint64_t timeoutMs = d->Timeout > 0 ? (uint64_t)d->Timeout : 30000;
+	uint64_t Start = LCurrentTime();
+	int calls = 0;
+	int err = -1;
+
+	while (LCurrentTime() - Start < timeoutMs && !d->Cancel->IsCancelled())
+	{
+		uint64_t ts1 = LCurrentTime();
+		if (calls == 0 || sock.IsWritable(500))
+		{
+			err = connect(d->Socket, Addr, Length);
+			if (err)
+			{
+				auto e = getError();
+				#if WINDOWS
+					if (e == WSAEISCONN)
+				#else
+					if (e == EISCONN)
+				#endif
+				{
+					err = 0;
+				}
+				else
+				{
+					if (e == ECONNREFUSED)
+						break;
+				}
+			}
+		}
+		else
+		{
+			err = -1;
+		}
+
+		calls++;
+
+		if (!err)
+			break;
+
+		if (!Block)
+			LSleep(10);
+	}
+
+	if (Block)
+		d->SetBlocking(true);
+
+	return err == 0;
+}
+
+#ifdef AF_UNIX
+static bool MakeUnixAddr(const char *Path, sockaddr_un &Addr, socklen_t &Len)
+{
+	if (!Path)
+	{
+		setError(2);
+		return false;
+	}
+
+	size_t PathLen = strlen(Path);
+	if (PathLen == 0 || PathLen >= sizeof(Addr.sun_path))
+	{
+		setError(2);
+		return false;
+	}
+
+	ZeroObj(Addr);
+	Addr.sun_family = AF_UNIX;
+	memcpy(Addr.sun_path, Path, PathLen + 1);
+	Len = (socklen_t)(offsetof(sockaddr_un, sun_path) + PathLen + 1);
+
+	#ifdef __APPLE__
+		Addr.sun_len = Len;
+	#endif
+
+	return true;
+}
+
+static OsSocket CreateUnixSocket()
+{
+	#if defined(WINDOWS)
+		return WSASocket(AF_UNIX, SOCK_STREAM, 0, 0, 0, WSA_FLAG_OVERLAPPED);
+	#else
+		#ifdef SOCK_CLOEXEC
+			return socket(AF_UNIX, SOCK_STREAM | SOCK_CLOEXEC, 0);
+		#else
+			return socket(AF_UNIX, SOCK_STREAM, 0);
+		#endif
+	#endif
+}
+
+bool LSocket::OpenPath(const char *Path)
+{
+	Close();
+
+	if (!Path)
+	{
+		setError(2);
+		return false;
+	}
+
+	sockaddr_un Addr;
+	socklen_t Len;
+	if (!MakeUnixAddr(Path, Addr, Len))
+		return false;
+
+	BytesWritten = 0;
+	BytesRead = 0;
+
+	d->Socket = CreateUnixSocket();
+	if (!ValidSocket(d->Socket))
+	{
+		Error();
+		return false;
+	}
+
+	d->Unix = true;
+
+	#ifdef SO_NOSIGPIPE
+		int one = 1;
+		setsockopt(d->Socket, SOL_SOCKET, SO_NOSIGPIPE, (const char*)&one, sizeof(one));
+	#endif
+
+	if (ConnectToSocket(*this, d, (const sockaddr*)&Addr, Len))
+	{
+		OnInformation(LString::Fmt("[UNIX] Socket Connect: Path: %s", Path).Get());
+		return true;
+	}
+
+	Error();
+	bool NoDisconnectEvent = d->NoDisconnectEvent;
+	d->NoDisconnectEvent = true;
+	Close();
+	d->NoDisconnectEvent = NoDisconnectEvent;
+	return false;
+}
+
+bool LSocket::BindPath(const char *Path)
+{
+	Close();
+
+	if (!Path)
+	{
+		setError(2);
+		return false;
+	}
+
+	sockaddr_un Addr;
+	socklen_t Len;
+	if (!MakeUnixAddr(Path, Addr, Len))
+		return false;
+
+	BytesWritten = 0;
+	BytesRead = 0;
+
+	d->Socket = CreateUnixSocket();
+	if (!ValidSocket(d->Socket))
+	{
+		Error();
+		return false;
+	}
+
+	d->Unix = true;
+
+	#ifdef SO_NOSIGPIPE
+		int one = 1;
+		setsockopt(d->Socket, SOL_SOCKET, SO_NOSIGPIPE, (const char*)&one, sizeof(one));
+	#endif
+
+	if (bind(d->Socket, (const sockaddr*)&Addr, Len))
+	{
+		Error();
+		return false;
+	}
+
+	return true;
+}
+
+bool LSocket::ListenPath(const char *Path)
+{
+	if (!BindPath(Path))
+		return false;
+
+	if (listen(d->Socket, SOMAXCONN) == SOCKET_ERROR)
+	{
+		Error();
+		return false;
+	}
+
+	return true;
+}
+
+#else
+bool LSocket::OpenPath(const char *Path)
+{
+	OnError(0, "AF_UNIX sockets are not supported on this platform.");
+	return false;
+}
+
+bool LSocket::BindPath(const char *Path)
+{
+	OnError(0, "AF_UNIX sockets are not supported on this platform.");
+	return false;
+}
+
+bool LSocket::ListenPath(const char *Path)
+{
+	OnError(0, "AF_UNIX sockets are not supported on this platform.");
+	return false;
+}
+
+#endif
+
 bool LSocket::Accept(LSocketI *c)
 {
 	LOG("%s:%i - Accept(%p)", _FUNC, c);
@@ -1118,6 +1347,7 @@ int LSocket::Close()
 			close(d->Socket);
 		#endif
 		d->Socket = INVALID_SOCKET;
+		d->Unix = false;
 		if (!d->NoDisconnectEvent)
 			OnDisconnect();
 	}
@@ -1568,6 +1798,7 @@ void InetGetField(	const char *start,
 	LAssert(start != nullptr);
 	const char *s = start, *e = start;
 	LArray<LRange> parts;
+	LArray<char> seps;
 	size_t totalLen = 0;
 
 	// Look for the end of the string
@@ -1578,6 +1809,7 @@ void InetGetField(	const char *start,
 			auto len = e - s;
 			totalLen += len;
 			parts.New().Set(s - start, len);
+			seps.Add(0);
 			break;
 		}
 		else if (IsNewLine(*e))
@@ -1585,22 +1817,34 @@ void InetGetField(	const char *start,
 			auto len = e - s;
 			totalLen += len;
 			parts.New().Set(s - start, len);
+			char seplen = 0;
 
 			if (*e == '\r' &&
 				(!end || end - e >= 3) &&
 				e[1] == '\n' &&
 				IsWhite(e[2]))
 			{
+				seplen = 1;
 				e += 3; // \r\n case
+				while (end && e < end && IsWhite(*e))
+					e++;
 			}
 			else if (*e == '\n' &&
 				(!end || end - e >= 2) &&
 				IsWhite(e[1]))
 			{
+				seplen = 1;
 				e += 2; // no '\r' case...
+				while (end && e < end && IsWhite(*e))
+					e++;
 			}
-			else break; // normal end of header value
+			else {
+				seps.Add(0);
+				break; // normal end of header value
+			}
 
+			totalLen += seplen;
+			seps.Add(seplen);
 			s = e;
 		}
 		else e++;
@@ -1610,14 +1854,17 @@ void InetGetField(	const char *start,
 	if (auto str = alloc(totalLen))
 	{
 		size_t offset = 0;
-		for (auto &r: parts)
+		for (size_t i = 0; i < parts.Length(); i++)
 		{
-			memcpy(str + offset, start + r.Start, r.Len);
-			offset += r.Len;
+			memcpy(str + offset, start + parts[i].Start, parts[i].Len);
+			offset += parts[i].Len;
+			if (seps[i])
+				str[offset++] = ' ';
 		}
 		str[totalLen] = 0;
 	}
 }
+
 
 template<typename T>
 T *SeekNextLine(T *s, T *End)
@@ -1722,10 +1969,14 @@ struct LHeader
 			if (e >= end)
 				break;
 
-			// Skip over the wrapping marker
+			// Skip over the wrapping marker and normalize folding whitespace
 			if (e < end && *e == '\r') e++;
 			if (e < end && *e == '\n') e++;
-			// if (e < end && IsWhite(*e)) e++;
+			if (e < end && IsWhite(*e)) {
+				p.Write(" ", 1);
+				while (e < end && IsWhite(*e))
+					e++;
+			}
 			s = e;
 		}
 		return p.NewLStr();
@@ -2742,7 +2993,76 @@ bool LHostnameAsync::UnitTests()
 	return true;
 }
 
-//////////////////////////////////////////////////////////////////////////////////
+bool LSocketUnitTests()
+{
+	#ifdef AF_UNIX
+	LString Path;
+	#ifdef WINDOWS
+		Path.Printf("%s\\lgi-socket-test.sock", getenv("TEMP") ? getenv("TEMP") : ".");
+	#else
+		Path.Printf("/tmp/lgi-socket-test-%i.sock", (int)(LCurrentTime() & 0xFFFF));
+	#endif
+
+	#ifdef WINDOWS
+		remove(Path.Get());
+	#else
+		unlink(Path.Get());
+	#endif
+
+	LSocket server;
+	server.SetTimeout(2000);
+	if (!server.ListenPath(Path.Get()))
+	{
+		printf("%s:%i - ListenPath('%s') failed: %s\n", _FL, Path.Get(), server.GetError().ToString().Get());
+		return false;
+	}
+
+	LSocket client;
+	client.SetTimeout(2000);
+	if (!client.OpenPath(Path.Get()))
+	{
+		printf("%s:%i - OpenPath('%s') failed: %s\n", _FL, Path.Get(), client.GetError().ToString().Get());
+		return false;
+	}
+
+	LSocket conn;
+	if (!server.Accept(&conn))
+	{
+		printf("%s:%i - Accept failed\n", _FL);
+		return false;
+	}
+
+	char buf[32];
+	if (client.Write("hello", 6) != 6)
+		return false;
+	if (!conn.IsReadable(1000) || conn.Read(buf, sizeof(buf)) != 6 || memcmp(buf, "hello", 6))
+		return false;
+
+	if (conn.Write("world", 6) != 6)
+		return false;
+	if (!client.IsReadable(1000) || client.Read(buf, sizeof(buf)) != 6 || memcmp(buf, "world", 6))
+		return false;
+
+	// Over-long paths must be rejected.
+	char longPath[300];
+	memset(longPath, 'x', 299);
+	longPath[299] = 0;
+	if (client.OpenPath(longPath))
+		return false;
+
+	#ifdef WINDOWS
+		remove(Path.Get());
+	#else
+		unlink(Path.Get());
+	#endif
+
+	printf("%s:%i - LSocket AF_UNIX tests passed\n", _FL);
+	return true;
+	#else
+	return true; // no AF_UNIX support on this platform
+	#endif
+}
+
 LString LHostName()
 {
 	char hostname[256];
