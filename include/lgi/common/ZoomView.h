@@ -1,7 +1,6 @@
 /// \author Matthew Allen <fret@memecode.com>
 /// \brief Allows display of a zoomable and scroll bitmap using tiles.
-#ifndef _ZOOM_VIEW_H_
-#define _ZOOM_VIEW_H_
+#pragma once
 
 #include "lgi/common/Path.h"
 #include "lgi/common/Notifications.h"
@@ -118,4 +117,3 @@ public:
 	void OnPosChange() override;
 };
 
-#endif

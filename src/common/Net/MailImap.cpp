@@ -96,6 +96,33 @@ ssize_t MailIMap::ParseImapResponse(char *Buffer, ssize_t BufferLen, LArray<StrR
 	#endif
 	char *s = Buffer + 1;
 	char *Start;
+
+	// Status responses contain text, not a parenthesized FETCH data block.
+	if (Names == 2)
+	{
+		SkipSpaces(s);
+		Start = s;
+		SkipNonWhite(s);
+		auto Len = s - Start;
+		if ((Len == 2 && (!Strnicmp(Start, "OK", 2) || !Strnicmp(Start, "NO", 2))) ||
+			(Len == 3 && (!Strnicmp(Start, "BAD", 3) || !Strnicmp(Start, "BYE", 3))) ||
+			(Len == 7 && !Strnicmp(Start, "PREAUTH", 7)))
+		{
+			char *Eol = Strnstr(Buffer, "\r\n", BufferLen);
+			if (!Eol)
+				return 0;
+			Ranges.New().Set(Start - Buffer, s - Buffer);
+			while (s < Eol && (*s == ' ' || *s == '\t'))
+				s++;
+			Start = s;
+			while (s < Eol && *s != ' ' && *s != '\t')
+				s++;
+			Ranges.New().Set(Start - Buffer, s - Buffer);
+			return Eol + 2 - Buffer;
+		}
+		s = Buffer + 1;
+	}
+
 	for (int n=0; n<Names; n++)
 	{
 		SkipSpaces(s);
