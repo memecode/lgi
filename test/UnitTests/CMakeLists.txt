@@ -42,6 +42,8 @@ add_executable(LgiUnitTests
 
 if (WIN32)
 	target_sources(LgiUnitTests PRIVATE src/FileLockTest.cpp src/SkinTest.cpp)
+elseif (CMAKE_SYSTEM_NAME STREQUAL "Linux")
+	target_sources(LgiUnitTests PRIVATE src/LinuxTests.cpp)
 endif()
 
 target_link_libraries(LgiUnitTests PRIVATE lgi)

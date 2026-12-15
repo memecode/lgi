@@ -66,6 +66,7 @@ Source =	src/AutoPtrTest.cpp \
 			src/ContainerTests.cpp \
 			src/CssTest.cpp \
 			src/JsonTest.cpp \
+			src/LinuxTests.cpp \
 			src/MatrixTest.cpp \
 			src/NetworkTests.cpp \
 			src/PathTest.cpp \

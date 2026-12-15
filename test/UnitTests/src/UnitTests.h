@@ -42,6 +42,15 @@ DECL_TEST(LBitsTest);
 DECL_TEST(NetworkTests);
 DECL_TEST(XmlTest);
 
+#if defined(LINUX)
+class LinuxTests : public UnitTest
+{
+public:
+	LinuxTests() : UnitTest("LinuxTests") {}
+	bool Run() override;
+};
+#endif
+
 #if defined WINNATIVE
 class LFileLockTest : public UnitTest
 {

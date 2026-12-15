@@ -1560,7 +1560,7 @@ bool LMenu::OnKey(LView *v, LKey &k)
 						while (Amp && Amp[1] == '&')
 							Amp = strchr(Amp + 2, '&');
 
-						if (Amp && Amp[1] &&
+						if (Amp && Amp[1] && k.c16 <= 0xff &&
 							tolower((unsigned char)Amp[1]) == tolower(k.c16))
 							return gtk_widget_mnemonic_activate(GTK_WIDGET(s->Handle()), false);
 					}

@@ -549,6 +549,103 @@ LString LErrorCodeToString(uint32_t ErrorCode)
 	return e;
 }
 
+bool LPrepareDesktopExec(const char *command, const char *file, bool isUrl,
+	LString::Array &arguments, LError *error)
+{
+	Gtk::gchar **parsed = nullptr;
+	Gtk::gint count = 0;
+	Gtk::GError *glibError = nullptr;
+	if (!Gtk::g_shell_parse_argv(command, &count, &parsed, &glibError))
+	{
+		if (error)
+			error->Set(LErrorInvalidParam, glibError->message);
+		else
+			LgiTrace("%s:%i - Invalid desktop command: %s\n", _FL, glibError->message);
+		Gtk::g_error_free(glibError);
+		return false;
+	}
+
+	LString uri;
+	bool fileAdded = false;
+	for (int i = 0; i < count; i++)
+	{
+		LStringPipe arg;
+		for (const char *s = parsed[i]; *s; s++)
+		{
+			if (*s == '%' && s[1] == '%')
+			{
+				arg.Write("%", 1);
+				s++;
+			}
+			else if (*s == '%' && s[1] && strchr("fFuU", s[1]))
+			{
+				if ((s[1] == 'u' || s[1] == 'U') && !isUrl)
+				{
+					if (!uri)
+					{
+						auto absolute = Gtk::g_canonicalize_filename(file, nullptr);
+						auto encoded = Gtk::g_filename_to_uri(absolute, nullptr, &glibError);
+						(Gtk::g_free)(absolute);
+						if (!encoded)
+						{
+							if (error)
+								error->Set(LErrorInvalidParam, glibError->message);
+							else
+								LgiTrace("%s:%i - Cannot create file URI: %s\n", _FL, glibError->message);
+							Gtk::g_error_free(glibError);
+							Gtk::g_strfreev(parsed);
+							return false;
+						}
+						uri = encoded;
+						(Gtk::g_free)(encoded);
+					}
+					arg.Write(uri);
+				}
+				else
+					arg.Write(file);
+				fileAdded = true;
+				s++;
+			}
+			else
+				arg.Write(s, 1);
+		}
+		auto value = arg.NewLStr();
+		arguments.Add(value.Get() ? value : LString(""));
+	}
+	Gtk::g_strfreev(parsed);
+	if (!fileAdded)
+		arguments.Add(file);
+	return true;
+}
+
+bool LLaunchDesktopApp(const char *command, const char *file, bool isUrl,
+	const char *dir, LError *error)
+{
+	LString::Array arguments;
+	if (!LPrepareDesktopExec(command, file, isUrl, arguments, error))
+		return false;
+
+	LArray<char*> argv;
+	for (auto &arg: arguments)
+		argv.Add(arg.Get());
+	argv.Add(nullptr);
+
+	Gtk::GError *glibError = nullptr;
+	bool launched = Gtk::g_spawn_async(dir, argv.AddressOf(), nullptr,
+		(Gtk::GSpawnFlags)(Gtk::G_SPAWN_SEARCH_PATH |
+			Gtk::G_SPAWN_STDOUT_TO_DEV_NULL | Gtk::G_SPAWN_STDERR_TO_DEV_NULL),
+		nullptr, nullptr, nullptr, &glibError);
+	if (!launched)
+	{
+		if (error)
+			error->Set(LErrorFuncFailed, glibError->message);
+		else
+			LgiTrace("%s:%i - Cannot launch application: %s\n", _FL, glibError->message);
+		Gtk::g_error_free(glibError);
+	}
+	return launched;
+}
+
 bool LExecute(const char *File, const char *Args, const char *Dir, LError *error)
 {
 	if (!File)
@@ -662,64 +759,7 @@ bool LExecute(const char *File, const char *Args, const char *Dir, LError *error
 		return false;
 	}
 
-	bool FileAdded = false;
-	LString AppPath;
-	LString EscFile = LString::Escape(File, -1, " ");
-
-	LString a = App;
-	LArray<size_t> subPos;
-	for (char *s = a.Get(); *s; s++)
-	{
-		if (*s == '%' && strchr("fu", ToLower(s[1])))
-			subPos.Add(s - a.Get());
-	}
-	for (auto pos: subPos)
-	{
-		auto before = a(0, pos);
-		auto after = a(pos + 2, -1);
-		
-		switch (a(pos+1))
-		{			
-			case 'f':
-			case 'F':
-			{
-				a = before + EscFile + after;
-				FileAdded = true;
-				break;
-			}
-			case 'u':
-			case 'U':
-			{
-				if (IsUrl)
-					a = before + "\"" + EscFile + "\"" + after;
-				else
-					a = before + LString::Fmt("\"file:%s\"", EscFile.Get()) + after;
-				FileAdded = true;
-				break;
-			}
-		}
-	}
-
-	if (!FileAdded)
-	{
-		a += " ";
-		a += EscFile;
-	}
-
-	a += " > /dev/null 2> /dev/null &";
-
-	int e;
-	if (Dir)
-		chdir(Dir);
-	printf("a='%s'\n", a.Get());
-	if (e = system(a))
-	{
-		if (error)
-			error->Set(errno);
-		return false;
-	}
-
-	return true;
+	return LLaunchDesktopApp(App, File, IsUrl, Dir, error);
 } 
 
 //////////////////////////////////////////////////////////////////////////

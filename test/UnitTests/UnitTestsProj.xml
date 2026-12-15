@@ -7,6 +7,7 @@
 		<Node File="./src/CssTest.cpp" Type="2" Platforms="15" />
 		<Node File="./src/FileLockTest.cpp" Type="2" Platforms="1" />
 		<Node File="./src/JsonTest.cpp" Type="2" Platforms="15" />
+		<Node File="./src/LinuxTests.cpp" Type="2" Platforms="2" />
 		<Node File="./src/MatrixTest.cpp" Type="2" Platforms="15" />
 		<Node File="./src/NetworkTests.cpp" Type="2" Platforms="15" />
 		<Node File="./src/PathTest.cpp" Type="2" Platforms="15" />

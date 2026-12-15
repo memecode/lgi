@@ -21,6 +21,9 @@ void UnitTests()
 	Tests.Add(new LStringClassTest);
 	Tests.Add(new LDateTimeTest);
 	Tests.Add(new LStringTests);
+	#if defined(LINUX)
+	Tests.Add(new LinuxTests);
+	#endif
 	Tests.Add(new LBitsTest);
 	Tests.Add(new JsonTest);
 	Tests.Add(new NetworkTests);
