@@ -1,5 +1,6 @@
 #include "lgi/common/Lgi.h"
 #include "lgi/common/Net.h"
+#include "lgi/common/Uri.h"
 #include "UnitTests.h"
 
 class PrivNetworkTests
@@ -28,10 +29,26 @@ bool NetworkTests::Run()
 	LgiFunc char *InetGetSubField(const char *s, const char *Field);
 	LgiExtern LString LGetSubField(LString HeaderValue, const char *Field);
 
-	LUri
-	
-	
 	*/
+
+	const struct
+	{
+		const char *Input;
+		const char *Path;
+	} UriPaths[] = {
+		{"file:///home/user/.cache/Scribe/tmp/Contact.png", "/home/user/.cache/Scribe/tmp/Contact.png"},
+		{"file:///images/old/../Contact.png", "/images/Contact.png"},
+		{"https://example.com/images/./Contact.png", "/images/Contact.png"},
+		{"file:///images/..", "/"},
+		{"images/./Contact.png", "images/Contact.png"},
+	};
+	for (auto &Test: UriPaths)
+	{
+		LUri Uri(Test.Input);
+		if (!Uri.sPath.Equals(Test.Path))
+			return FAIL(_FL, LString::Fmt("URI '%s': expected path '%s', got '%s'.",
+				Test.Input, Test.Path, Uri.sPath.Get()));
+	}
 
 	LString Headers =	"Subject: =?utf-8?Q?Hi=20Matthew=2C=C2=A0=20check=20out=20what=27s=20coming=20up=20at=20LifeSource?=\r\n"
 						"Date: Thu, 27 Apr 2023 19:59:56 +0000\r\n"

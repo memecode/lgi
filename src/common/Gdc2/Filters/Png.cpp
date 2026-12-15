@@ -1326,10 +1326,6 @@ LFilter::IoStatus GdcPng::WriteImage(LStream *Out, LSurface *pDC)
 				}
 
 				bool ExtraAlphaChannel = ChannelAlpha || (pDC->GetBits() > 8 ? KeyAlpha : 0);
-
-				printf("%s:%i - HasTransparency=%i ExtraAlphaChannel=%i ChannelAlpha=%i\n",
-						_FL, HasTransparency, ExtraAlphaChannel, ChannelAlpha);
-
                 int ColourType;
                 if (pDC->GetBits() <= 8)
                 {

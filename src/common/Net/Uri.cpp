@@ -285,9 +285,10 @@ bool LUri::Set(const char *uri)
 	{
 		sPath = LUri::DecodeStr(hasPath).Replace("\\", "/");
 		
-		// Normalize path: remove '.' and '..' components for defense in depth
+		// Remove '.' and '..' components without changing absolute paths to relative paths.
 		if (sPath.Find("..") >= 0 || sPath.Find("./") >= 0 || sPath.Find("/.") >= 0)
 		{
+			bool IsAbsolute = sPath(0) == '/';
 			LArray<LString> parts = sPath.SplitDelimit("/");
 			LArray<LString> normalized;
 			for (auto &part: parts)
@@ -303,7 +304,7 @@ bool LUri::Set(const char *uri)
 				}
 			}
 			sPath = LString("/").Join(normalized);
-			if (sPath.Length() > 0 && sPath(0) == '/')
+			if (IsAbsolute)
 				sPath = LString("/") + sPath;
 		}
 		
