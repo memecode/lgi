@@ -1549,49 +1549,22 @@ bool LMenu::OnKey(LView *v, LKey &k)
 			!dynamic_cast<LMenuItem*>(v) &&
 			!dynamic_cast<LSubMenu*>(v))
 		{
-			bool Hide = false;
-			
 			for (auto s: Items)
 			{
-				if (!s->Separator())
+				if (!s->Separator() && s->Sub() && s->Enabled())
 				{
-					if (Hide)
+					auto n = s->Name();
+					if (ValidStr(n))
 					{
-						// s->Info->HideSub();
-					}
-					else
-					{
-						auto n = s->Name();
-						if (ValidStr(n))
-						{
-							char *Amp = strchr(n, '&');
-							if (Amp)
-							{
-								while (Amp && Amp[1] == '&')
-									Amp = strchr(Amp + 2, '&');
+						const char *Amp = strchr(n, '&');
+						while (Amp && Amp[1] == '&')
+							Amp = strchr(Amp + 2, '&');
 
-								char16 Accel = tolower(Amp[1]);
-								char16 Press = tolower(k.c16);
-								if (Accel == Press)
-									Hide = true;
-							}
-						}
-						
-						if (Hide)
-						{
-							// s->Info->ShowSub();
-						}
-						else
-						{
-							// s->Info->HideSub();
-						}
+						if (Amp && Amp[1] &&
+							tolower((unsigned char)Amp[1]) == tolower(k.c16))
+							return gtk_widget_mnemonic_activate(GTK_WIDGET(s->Handle()), false);
 					}
 				}
-			}
-			
-			if (Hide)
-			{
-				return true;
 			}
 		}
 	}
