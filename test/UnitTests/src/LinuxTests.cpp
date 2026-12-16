@@ -8,8 +8,55 @@ bool LPrepareDesktopExec(const char *command, const char *file, bool isUrl,
 bool LLaunchDesktopApp(const char *command, const char *file, bool isUrl,
 	const char *dir, LError *error);
 
+static bool TestVirtualViewClip()
+{
+	struct PaintView : LView
+	{
+		LColour colour;
+		PaintView(LColour c, LRect pos) : colour(c) { SetPos(pos); }
+		void OnPaint(LSurface *dc) override
+		{
+			dc->Colour(colour);
+			dc->Rectangle();
+		}
+		void Paint(LSurface *dc) { _Paint(dc); }
+	};
+
+	auto surface = Gtk::cairo_image_surface_create(Gtk::CAIRO_FORMAT_ARGB32, 120, 100);
+	auto context = Gtk::cairo_create(surface);
+	bool ok = false;
+	{
+		LScreenDC dc(context, 120, 100);
+		PaintView root(LColour(0, 0, 255), LRect(0, 0, 119, 99));
+		auto parent = new PaintView(LColour(0, 255, 0), LRect(10, 10, 49, 49));
+		auto child = new PaintView(LColour(255, 0, 0), LRect(5, 5, 84, 84));
+		auto sibling = new PaintView(LColour(255, 255, 0), LRect(70, 10, 89, 29));
+		if (parent->Attach(&root) && child->Attach(parent) && sibling->Attach(&root))
+		{
+			root.Paint(&dc);
+			Gtk::cairo_surface_flush(surface);
+			auto pixels = Gtk::cairo_image_surface_get_data(surface);
+			auto stride = Gtk::cairo_image_surface_get_stride(surface);
+			auto pixel = [pixels, stride](int x, int y)
+			{
+				return *(uint32_t *)(pixels + y * stride + x * 4);
+			};
+			ok = pixel(20, 20) == 0xffff0000 &&
+				 pixel(55, 20) == 0xff0000ff &&
+				 pixel(20, 55) == 0xff0000ff &&
+				 pixel(75, 15) == 0xffffff00;
+		}
+	}
+	Gtk::cairo_destroy(context);
+	Gtk::cairo_surface_destroy(surface);
+	return ok;
+}
+
 bool LinuxTests::Run()
 {
+	if (!TestVirtualViewClip())
+		return FAIL(_FL, "Child views must be clipped to their parent.");
+
 	const char *path = "/tmp/a b%#'\";\xc3\xa9.pdf";
 	LString::Array args;
 	LError error;

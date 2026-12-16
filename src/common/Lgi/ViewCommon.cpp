@@ -835,6 +835,18 @@ void LView::OnNcPaint(LSurface *pDC, LRect &r)
 
 		pDC->SetClient(NULL);
 
+		// Keep the parent client clip while children paint in window coordinates.
+		#if defined(__GTK_H__)
+		auto context = pDC->Handle();
+		Gtk::cairo_save(context);
+		Gtk::cairo_rectangle(context, r.x1, r.y1, r.X(), r.Y());
+		Gtk::cairo_clip(context);
+		#elif LGI_COCOA
+		auto context = pDC->Handle();
+		CGContextSaveGState(context);
+		CGContextClipToRect(context, CGRectMake(r.x1, r.y1, r.X(), r.Y()));
+		#endif
+
 		// Paint all the children...
 		for (auto i : Children)
 		{
@@ -851,6 +863,11 @@ void LView::OnNcPaint(LSurface *pDC, LRect &r)
 				w->_Paint(pDC, &o);
 			}
 		}
+		#if defined(__GTK_H__)
+		Gtk::cairo_restore(context);
+		#elif LGI_COCOA
+		CGContextRestoreGState(context);
+		#endif
 	}
 
 #else
