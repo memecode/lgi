@@ -22,7 +22,7 @@ To build Lvc use: lgi/trunk/lvc/linux/Makefile.linux
 - Each commit is a node placed on a lane (`NodeIdx`).
 - Each parent->child link is an edge assigned a lane (`VcEdge::Idx`).
 - `Pos` records, for the current row, the edge lane for every edge passing through or touching that commit. The commit circle is at `NodeIdx`; endpoint drawing connects the circle to the edge lane in `Pos`, so merged edges can fan from the node.
-- `LinkParents()` computes these lanes. This is the layout; we keep it.
+- `LinkParents()` computes these lanes. It clears any prior edges and positions first, so refreshing and relinking the same commit objects does not duplicate graph lines.
 
 ### Per-row rendering (the new part)
 For each row we draw the band `[0, H]` (row height `H = Ctx.Y()`):

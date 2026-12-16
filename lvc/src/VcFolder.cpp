@@ -2268,6 +2268,17 @@ void VcFolder::LinkParents()
 	#if PROFILE_FN
 	LProfile Prof("LinkParents");
 	#endif	
+
+	// Mercurial refreshes reuse their commit objects, so remove any previous
+	// graph before rebuilding it.
+	for (auto c: Log)
+	{
+		while (c->Edges.Length())
+			delete c->Edges[0];
+		c->Pos.Empty();
+		c->NodeIdx = -1;
+	}
+
 	LHashTbl<StrKey<char>,VcCommit*> Map;
 	
 	// Index all the commits
