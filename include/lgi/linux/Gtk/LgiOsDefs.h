@@ -52,6 +52,8 @@
 	LgiExtern class LString WinGetSpecialFolderPath(int Id);
 
 #else
+	#define __STDC_FORMAT_MACROS 1
+	#include <inttypes.h>
 	#include <type_traits>
 	#include <errno.h>
 	#include <unistd.h>
