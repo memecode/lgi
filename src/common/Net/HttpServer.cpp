@@ -206,7 +206,15 @@ public:
 		if (secureSockets)
 		{
 			if (auto sslListen = dynamic_cast<SslSocket*>(Listen.Get()))
-				sslListen->SetCert(secureSockets.certFile, secureSockets.keyFile);
+			{
+				if (!sslListen->SetCert(secureSockets.certFile, secureSockets.keyFile))
+					return false;
+			}
+			else
+			{
+				LOG_HTTP("%s:%i - error: secure socket listener was not created.\n", _FL);
+				return false;
+			}
 		}
 
 	    LAutoPtr<LSubProcess::IoThread> netstat;
@@ -278,24 +286,17 @@ public:
 	    
 		if (secureSockets)
 		{
-			if (auto sslSock = dynamic_cast<SslSocket*>(Listen.Get()))
+			if (!secureSockets.setupCerts())
 			{
-				if (!secureSockets.setupCerts())
-				{
-					LOG_HTTP("%s:%i - error: failed to set certs.\n", _FL);
-				}
-				else
-				{
-					LOG_HTTP("%s:%i - configuring certs for domains: %s\n"
-							"	cert='%s'\n"
-							"	key='%s'\n",
-							_FL, LString(",").Join(secureSockets.domains).Get(),
-							secureSockets.certFile.Get(),
-							secureSockets.keyFile.Get());
-					sslSock->SetCert(secureSockets.certFile, secureSockets.keyFile);
-				}
+				LOG_HTTP("%s:%i - error: failed to set certs.\n", _FL);
+				return -1;
 			}
-			else LOG_HTTP("%s:%i - error: secureSockets.domains is set but Listen is not a SslSocket.\n", _FL);
+			LOG_HTTP("%s:%i - configuring certs for domains: %s\n"
+					"	cert='%s'\n"
+					"	key='%s'\n",
+					_FL, LString(",").Join(secureSockets.domains).Get(),
+					secureSockets.certFile.Get(),
+					secureSockets.keyFile.Get());
 		}
 
 		if (!SetupListenSock())
