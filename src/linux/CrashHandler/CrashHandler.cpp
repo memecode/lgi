@@ -8,6 +8,7 @@
 #include <ctype.h>
 #include <errno.h>
 #include <string>
+#include <vector>
 
 #define LAssert assert
 
@@ -52,7 +53,8 @@ enum AppState
 }	state = sInit;
 
 LString::Array *output = NULL;
-int curThread = 1, threads = -1;
+std::vector<std::string> threadIds;
+size_t curThread = 0;
 FILE *crashLog = NULL;
 
 void Log(const char *fmt, ...)
@@ -123,12 +125,13 @@ void AtPrompt()
 {
 	auto GotoNextThread = [&]()
 	{
-		if (curThread <= threads)
+		if (curThread < threadIds.size())
 		{
 			// Check out the next thread...
 			char cmd[256];
-			auto cmdSz = snprintf(cmd, sizeof(cmd), "thread %i\n", curThread);
+			auto cmdSz = snprintf(cmd, sizeof(cmd), "thread %s\n", threadIds[curThread].c_str());
 			int wr = write(in[hWrite], cmd, cmdSz);
+			curThread++;
 			state = sThreadBt;
 		}
 		else loop = false;
@@ -193,27 +196,37 @@ void AtPrompt()
 		}
 		case sGetThreads:
 		{
-			LString last;
-			for (int i=output->Length()-1; i>=0; i--)
+			threadIds.clear();
+			for (unsigned i=0; i<output->Length(); i++)
 			{
-				last = (*output)[i].Strip();
-				if (isdigit(last(0)))
+				const char *p = (*output)[i].Get();
+				while (isspace((unsigned char)*p))
+					p++;
+				if (*p == '*')
 				{
-					threads = (int)last.Int();
-					break;
+					p++;
+					while (isspace((unsigned char)*p))
+						p++;
 				}
+
+				const char *start = p;
+				while (isdigit((unsigned char)*p) || *p == '.')
+					p++;
+				if (p == start || !isspace((unsigned char)*p))
+					continue;
+
+				threadIds.emplace_back(start, p - start);
 			}
 			
 			DumpOutput("Threads");
-			output->Length(0);
 			
-			if (threads > 0)
+			if (!threadIds.empty())
 			{
 				GotoNextThread();
 			}
 			else
 			{
-				Log("%s:%i - Error: failed to get thread count.\n", _FL);
+				Log("%s:%i - Error: no thread IDs found in GDB output; see Threads above.\n", _FL);
 				loop = false;
 			}
 			break;
@@ -225,7 +238,7 @@ void AtPrompt()
 			if (output->Length() > 0)
 			{
 				char label[64];
-				snprintf(label, sizeof(label), "Thread %i", curThread++);
+				snprintf(label, sizeof(label), "Thread %s", threadIds[curThread - 1].c_str());
 				
 				// Scan through the output and look for some crash indication
 				int curFrame = -1;
