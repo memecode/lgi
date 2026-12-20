@@ -6,6 +6,8 @@
 #include "lgi/common/OpenSSLSocket.h"
 #include "lgi/common/SubProcess.h"
 
+#include <atomic>
+
 struct LHttpServerPriv;
 
 #if 1
@@ -31,13 +33,34 @@ public:
 	int Main();
 };
 
+class LHttpServerSocketCancel : public LCancel
+{
+	LCancel *serverCancel;
+	std::atomic<bool> localCancelled{false};
+
+public:
+	LHttpServerSocketCancel(LCancel *ServerCancel) : serverCancel(ServerCancel) {}
+
+	bool IsCancelled() override
+	{
+		return localCancelled.load(std::memory_order_acquire) ||
+			(serverCancel && serverCancel->IsCancelled());
+	}
+
+	bool Cancel(bool cancelled = true) override
+	{
+		localCancelled.store(cancelled, std::memory_order_release);
+		return true;
+	}
+};
+
 template<typename Base>
-class LHttpServer_TraceSocket : public Base
+class LHttpServer_TraceSocket : private LHttpServerSocketCancel, public Base
 {
 public:
-	LHttpServer_TraceSocket(LCancel *c)
+	LHttpServer_TraceSocket(LCancel *serverCancel) : LHttpServerSocketCancel(serverCancel)
 	{
-		Base::SetCancel(c);
+		Base::SetCancel(static_cast<LHttpServerSocketCancel*>(this));
 	}
 
 	void OnInformation(const char *Str) override
@@ -100,6 +123,12 @@ public:
 		cancel->Cancel();
 		WaitForExit();
 		Listen.Reset(); // do this AFTER the thread is finished.
+		for (auto ws: webSockets)
+		{
+			ws->Close();
+			delete ws;
+		}
+		webSockets.Empty();
 	}
 
 	LMessage::Result OnEvent(LMessage *Msg)
@@ -303,19 +332,27 @@ public:
 						LOG_HTTP("Got new connection...\n");
 						new LHttpThread(s, this);
 					}
-					else if (Listen->IsReadable())
+					else
 					{
-						// If this is still readable it might mean there is a
-						// problem with certificates that will not be resolved
-						SetupListenSock();
+						LOG_HTTP("Connection accept failed on port %i; keeping listener.\n", port);
 					}
 				}
 			}
 
 			{
 				Auto lck(this, _FL);
-				for (auto ws: webSockets)
+				for (size_t i = 0; i < webSockets.Length();)
+				{
+					auto ws = webSockets[i];
 					ws->Read();
+					if (!ws->IsConnected())
+					{
+						webSockets.DeleteAt((ssize_t)i, true);
+						delete ws;
+					}
+					else
+						i++;
+				}
 			}
 			
 			LHttpServerPriv::LMsgArray msgArr;
@@ -339,6 +376,7 @@ LHttpThread::LHttpThread(LAutoPtr<LSocketI> sock, LHttpServerPriv *priv) :
 {
 	s = sock;
 	p = priv;
+	DeleteOnExit = true;
 	Run();
 }
 

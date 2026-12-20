@@ -2066,6 +2066,9 @@ bool SslSocket::Listen(int Port)
 		return false;
 	}
 	
+	if (d->ListenSocket != INVALID_SOCKET)
+		Close();
+
 	auto ctx = Library->GetServer(this, d->CertFile, d->KeyFile);
 	if (!ctx)
 	{
@@ -2088,12 +2091,23 @@ bool SslSocket::Listen(int Port)
 		return false;
 	}
 
+	int reuse = 1;
+	if (setsockopt(d->ListenSocket, SOL_SOCKET, SO_REUSEADDR,
+				   (const char*)&reuse, sizeof(reuse)) < 0)
+	{
+		LError err(SystemErrorCode);
+		OnError(err.GetCode(), err.GetMsg());
+		Close();
+		return false;
+	}
+
 	if (bind(d->ListenSocket, (struct sockaddr*)&addr, sizeof(addr)) < 0)
 	{
 		LError err(SystemErrorCode);
 		OnError(err.GetCode(), err.GetMsg());
 
 		LgiTrace("%s:%i - bind failed %i, %s\n", _FL, err.GetCode(), err.GetMsg().Get());
+		Close();
 		return false;
 	}
 
@@ -2103,6 +2117,7 @@ bool SslSocket::Listen(int Port)
 
 		LError err(SystemErrorCode);
 		OnError(err.GetCode(), err.GetMsg());
+		Close();
 		return false;
 	}	
 
