@@ -418,9 +418,10 @@ case IPlusEquals:
 	if (!Complete) break;
 	
 	#ifdef VM_EXECUTE
-	if (Dst->Str())
+	char *DstStr = Dst->Str();
+	if (DstStr)
 	{
-		size_t dlen = strlen(Dst->Str());
+		size_t dlen = strlen(DstStr);
 		char *ss;
 		LVariant SrcTmp;
 		
@@ -444,11 +445,11 @@ case IPlusEquals:
 			char *s = new char[slen + dlen + 1];
 			if (s)
 			{
-				memcpy(s, Dst->Value.String, dlen);
+				memcpy(s, DstStr, dlen);
 				memcpy(s + dlen, ss, slen);
 				s[dlen + slen] = 0;
-				DeleteArray(Dst->Value.String);
-				Dst->Value.String = s;
+				*Dst = s;
+				DeleteArray(s);
 			}
 		}
 	}

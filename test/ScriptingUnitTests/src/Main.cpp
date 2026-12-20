@@ -114,6 +114,24 @@ public:
 		LScriptEngine Eng(NULL, this, this);
 		Eng.SetConsole(&Log);
 
+		{
+			LAutoPtr<LCompiledCode> Obj;
+			if (!Eng.Compile(Obj, NULL, "x = StringName + \"\\n\";\nreturn x;\n", "lstring-plus.script", static_cast<LVmCallback*>(this)))
+			{
+				printf("lstring plus FAILED (compile)\n");
+				return -1;
+			}
+
+			LVariant Ret;
+			if (Eng.Run(Obj, &Ret) == ScriptError ||
+				Strcmp(Ret.CastString(), "Test string\n"))
+			{
+				printf("lstring plus FAILED\n");
+				return -1;
+			}
+			printf("lstring plus OK\n");
+		}
+
 		LAutoPtr<LCompiledCode> Obj;
 		if (!Eng.Compile(Obj, NULL, "x = 1;\nreturn x;\n", "guard.script", static_cast<LVmCallback*>(this)))
 		{
