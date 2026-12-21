@@ -203,6 +203,38 @@ public:
 			return Error("Explicit combo width exceeded max-width: %i != %i\n", combo->X(), limit);
 		return true;
 	}
+
+	bool TestWordWrapSerialization()
+	{
+		struct TestCase
+		{
+			const char *Css;
+			LCss::WordWrapType Value;
+		};
+		const TestCase cases[] = {
+			{"word-wrap: normal;\n", LCss::WrapNormal},
+			{"word-wrap: break-word;\n", LCss::WrapBreakWord},
+			{"word-wrap: none;\n", LCss::WrapNone},
+		};
+
+		for (const auto &test : cases)
+		{
+			LCss original;
+			const char *input = test.Css;
+			if (!original.Parse(input) || original.WordWrap() != test.Value)
+				return Error("Could not parse %s", test.Css);
+
+			auto output = original.ToLString();
+			if (!output.Equals(test.Css))
+				return Error("Incorrect word-wrap serialization: %s\n", output.Get());
+
+			LCss roundTrip;
+			input = output.Get();
+			if (!roundTrip.Parse(input) || roundTrip.WordWrap() != test.Value)
+				return Error("Could not round-trip %s", test.Css);
+		}
+		return true;
+	}
 };
 
 LCssTest::LCssTest() : UnitTest("LCssTest")
@@ -219,5 +251,6 @@ bool LCssTest::Run()
 {
 	return	d->Test1() &&
 			d->Test2() &&
+			d->TestWordWrapSerialization() &&
 			d->TestComboMaxWidth();
 }

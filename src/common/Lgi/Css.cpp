@@ -744,6 +744,17 @@ void LCss::ToStringPipe(LStringPipe &p)
 						}
 						break;
 					}
+					case PropWordWrap:
+					{
+						WordWrapType *w = (WordWrapType*)v.value;
+						switch (*w)
+						{
+							case WrapNormal: s = "normal"; break;
+							case WrapBreakWord: s = "break-word"; break;
+							case WrapNone: s = "none"; break;
+						}
+						break;
+					}
 					case PropDisplay:
 					{
 						DisplayType *d = (DisplayType*)v.value;
@@ -1682,6 +1693,7 @@ bool LCss::Parse(const char *&s, ParsingStyle Type)
 						if (!w) Props.Add(PropId, w = new WordWrapType);
 
 						if (ParseWord(s, "break-word")) *w = WrapBreakWord;
+						else if (ParseWord(s, "none")) *w = WrapNone;
 						else *w = WrapNormal;
 						break;
 					}
