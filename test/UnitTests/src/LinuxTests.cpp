@@ -52,10 +52,84 @@ static bool TestVirtualViewClip()
 	return ok;
 }
 
+static bool TestNonClientClip()
+{
+	struct PaintView : LView
+	{
+		LColour colour;
+		bool Trim = false;
+		PaintView(LColour c, LRect pos) : colour(c) { SetPos(pos); }
+		void OnNcPaint(LSurface *dc, LRect &r) override
+		{
+			LView::OnNcPaint(dc, r);
+			if (Trim)
+				r.x2 -= 15; // Reserve a scroll bar strip, like LLayout
+		}
+		void OnPaint(LSurface *dc) override
+		{
+			dc->Colour(colour);
+			dc->Rectangle();
+		}
+		void Paint(LSurface *dc) { _Paint(dc); }
+	};
+
+	auto surface = Gtk::cairo_image_surface_create(Gtk::CAIRO_FORMAT_ARGB32, 120, 100);
+	auto context = Gtk::cairo_create(surface);
+	bool ok = false;
+	{
+		// A top level view reserving a scroll bar strip in its
+		// non-client area must still paint the strip.
+		LScreenDC dc(context, 100, 50);
+		PaintView root(LColour(0, 0, 255), LRect(0, 0, 99, 49));
+		root.Trim = true;
+		auto bar = new PaintView(LColour(255, 0, 0), LRect(84, 0, 99, 49));
+		if (bar->Attach(&root))
+		{
+			root.Paint(&dc);
+			Gtk::cairo_surface_flush(surface);
+			auto pixels = Gtk::cairo_image_surface_get_data(surface);
+			auto stride = Gtk::cairo_image_surface_get_stride(surface);
+			auto pixel = [pixels, stride](int x, int y)
+			{
+				return *(uint32_t *)(pixels + y * stride + x * 4);
+			};
+			ok = pixel(50, 20) == 0xff0000ff && // Blue client area
+				 pixel(90, 20) == 0xffff0000;  // Red scroll bar strip
+		}
+	}
+	{
+		// Same, with the view painted as a child in window coordinates.
+		LScreenDC dc(context, 120, 100);
+		PaintView root(LColour(0, 0, 255), LRect(0, 0, 119, 99));
+		auto parent = new PaintView(LColour(0, 255, 0), LRect(10, 10, 59, 59));
+		parent->Trim = true;
+		auto bar = new PaintView(LColour(255, 0, 0), LRect(45, 0, 59, 49));
+		if (parent->Attach(&root) && bar->Attach(parent))
+		{
+			root.Paint(&dc);
+			Gtk::cairo_surface_flush(surface);
+			auto pixels = Gtk::cairo_image_surface_get_data(surface);
+			auto stride = Gtk::cairo_image_surface_get_stride(surface);
+			auto pixel = [pixels, stride](int x, int y)
+			{
+				return *(uint32_t *)(pixels + y * stride + x * 4);
+			};
+			ok &= pixel(20, 20) == 0xff00ff00 && // Green client area
+				  pixel(60, 20) == 0xffff0000;   // Red scroll bar strip
+		}
+	}
+	Gtk::cairo_destroy(context);
+	Gtk::cairo_surface_destroy(surface);
+	return ok;
+}
+
 bool LinuxTests::Run()
 {
 	if (!TestVirtualViewClip())
 		return FAIL(_FL, "Child views must be clipped to their parent.");
+
+	if (!TestNonClientClip())
+		return FAIL(_FL, "Children in the non-client area (e.g. scroll bars) must not be clipped away.");
 
 	const char *path = "/tmp/a b%#'\";\xc3\xa9.pdf";
 	LString::Array args;

@@ -787,6 +787,12 @@ void LView::OnNcPaint(LSurface *pDC, LRect &r)
 			r = GetClient().ZeroTranslate();
 		}
 
+		// Children paint in window coordinates and may occupy the
+		// non-client area (e.g. scroll bars), so clip them to the full
+		// view rect, not the client rect that GetClient()/OnNcPaint()
+		// trims below.
+		LRect ClipRect = Offset ? r : LRect(0, 0, pDC->X()-1, pDC->Y()-1);
+
 		pDC->SetClient(&r);
 		LRect zr1 = r.ZeroTranslate(), zr2 = zr1;
 		OnNcPaint(pDC, zr1);
@@ -835,16 +841,17 @@ void LView::OnNcPaint(LSurface *pDC, LRect &r)
 
 		pDC->SetClient(NULL);
 
-		// Keep the parent client clip while children paint in window coordinates.
+		// Keep the clip to this view's full rect while children paint
+		// in window coordinates.
 		#if defined(__GTK_H__)
 		auto context = pDC->Handle();
 		Gtk::cairo_save(context);
-		Gtk::cairo_rectangle(context, r.x1, r.y1, r.X(), r.Y());
+		Gtk::cairo_rectangle(context, ClipRect.x1, ClipRect.y1, ClipRect.X(), ClipRect.Y());
 		Gtk::cairo_clip(context);
 		#elif LGI_COCOA
 		auto context = pDC->Handle();
 		CGContextSaveGState(context);
-		CGContextClipToRect(context, CGRectMake(r.x1, r.y1, r.X(), r.Y()));
+		CGContextClipToRect(context, CGRectMake(ClipRect.x1, ClipRect.y1, ClipRect.X(), ClipRect.Y()));
 		#endif
 
 		// Paint all the children...
