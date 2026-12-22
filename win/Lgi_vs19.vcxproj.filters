@@ -233,9 +233,6 @@
     <ClCompile Include="..\src\win\Gdc2\GdiLeak.cpp">
       <Filter>Source Files\Graphics\Gdi Leak</Filter>
     </ClCompile>
-    <ClCompile Include="..\src\common\Skins\Gel\Gel.cpp">
-      <Filter>Source Files\Core\Skin</Filter>
-    </ClCompile>
     <ClCompile Include="..\src\win\Lgi\General.cpp">
       <Filter>Source Files\General</Filter>
     </ClCompile>
@@ -533,11 +530,11 @@
     <ClCompile Include="..\src\common\Gdc2\Filters\Tiff.cpp">
       <Filter>Source Files\Graphics\Filters</Filter>
     </ClCompile>
-    <ClCompile Include="..\src\posix\SubProcess.cpp">
-      <Filter>Source Files\Core\Process</Filter>
-    </ClCompile>
     <ClCompile Include="..\src\common\General\SubProcessCommon.cpp">
       <Filter>Source Files\Core\Process</Filter>
+    </ClCompile>
+    <ClCompile Include="..\src\common\Skins\vector\vectorUi.cpp">
+      <Filter>Source Files\Core\Skin</Filter>
     </ClCompile>
   </ItemGroup>
   <ItemGroup>

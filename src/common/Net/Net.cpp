@@ -2998,7 +2998,8 @@ bool LSocketUnitTests()
 	#ifdef AF_UNIX
 	LString Path;
 	#ifdef WINDOWS
-		Path.Printf("%s\\lgi-socket-test.sock", getenv("TEMP") ? getenv("TEMP") : ".");
+		LString temp = LGetEnv("TEMP");
+		Path.Printf("%s\\lgi-socket-test.sock", temp.Length() ? temp.Get() : ".");
 	#else
 		Path.Printf("/tmp/lgi-socket-test-%i.sock", (int)(LCurrentTime() & 0xFFFF));
 	#endif

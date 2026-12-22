@@ -103,10 +103,10 @@ class GelSkin : public LSkinEngine
 			
 			// Draw background
 			LPath e;
-			e.Rectangle(r.x1, r.y1, r.x2+1, r.y2+1);
+			e.Rectangle((float)r.x1, (float)r.y1, (float)(r.x2+1), (float)(r.y2+1));
 			
-			LPointF c1(r.x1, r.y1);
-			LPointF d1(r.x1, r.y2+1);
+			LPointF c1((float)r.x1, (float)r.y1);
+						LPointF d1((float)r.x1, (float)(r.y2+1));
 			if (Down)
 			{
 				LBlendStop s1[] =
@@ -181,8 +181,8 @@ class GelSkin : public LSkinEngine
 				LPath e;
 				LRectF r(Client);
 				// r.y2++;
-				int Resize = Default ? 2 : 1;
-				r.Size(Resize, Resize);
+				float Resize = Default ? 2.0f : 1.0f;
+				r.Inset(Resize, Resize);
 				if (Down)
 				{
 					r.x1 = r.x1 + 1;
@@ -268,9 +268,9 @@ class GelSkin : public LSkinEngine
 			Mem->Colour(Back);
 			Mem->Rectangle();
 			
-			LRectF Box(0, 0, Mem->X(), Mem->Y());
+			LRectF Box(0, 0, (float)Mem->X(), (float)Mem->Y());
 
-			double Radius = Box.X()/2;
+			float Radius = Box.X()/2;
 			LPointF Center(Box.X()/2, Box.Y()/2);
 
 			// int Grey = R24(LC_MED);
@@ -301,7 +301,7 @@ class GelSkin : public LSkinEngine
 			{
 				// draw button center
 				LRectF r = Box;
-				r.Size(CHECK_BORDER+1, CHECK_BORDER+1);
+				r.Inset(CHECK_BORDER+1, CHECK_BORDER+1);
 				LPath p;
 				if (Round)
 					p.Circle(Center, r.X()/2);
@@ -330,7 +330,7 @@ class GelSkin : public LSkinEngine
 			{
 				// draw button highlight, a white outline shifted down 1 pixel
 				LRectF r = Box;
-				r.Size(CHECK_BORDER, CHECK_BORDER);
+				r.Inset(CHECK_BORDER, CHECK_BORDER);
 				r.Offset(0, 1);
 				LPointF Cntr = Center;
 				Cntr.y = Cntr.y + 1;
@@ -340,7 +340,7 @@ class GelSkin : public LSkinEngine
 					p.Circle(Cntr, r.X()/2);
 				else
 					p.RoundRect(r, CHECK_RADIUS);
-				r.Size(1, 1);
+				r.Inset(1, 1);
 				if (Round)
 					p.Circle(Cntr, r.X()/2);
 				else
@@ -353,13 +353,13 @@ class GelSkin : public LSkinEngine
 			{
 				// draw button outline
 				LRectF r = Box;
-				r.Size(CHECK_BORDER, CHECK_BORDER);
+				r.Inset(CHECK_BORDER, CHECK_BORDER);
 				LPath p;
 				if (Round)
 					p.Circle(Center, r.X()/2);
 				else
 					p.RoundRect(r, CHECK_RADIUS);
-				r.Size(1, 1);
+				r.Inset(1, 1);
 				if (Round)
 					p.Circle(Center, r.X()/2);
 				else
@@ -375,12 +375,12 @@ class GelSkin : public LSkinEngine
 				// draw the check mark
 				LRectF r = Box;
 				int Px = (int) (Box.X()/6);
-				r.Size(CHECK_BORDER+Px, CHECK_BORDER+Px);
+				r.Inset((float)(CHECK_BORDER+Px), (float)(CHECK_BORDER+Px));
 
-				double Cx = r.x1 + (r.X() / 2);
-				double Cy = r.y1 + (r.Y() / 2);
-				double A = r.X() / 6;
-				double B = (r.X() / 2) - A;
+				float Cx = r.x1 + (r.X() / 2);
+				float Cy = r.y1 + (r.Y() / 2);
+				float A = r.X() / 6;
+				float B = (r.X() / 2) - A;
 
 				LPath p;
 				if (Round)
@@ -745,7 +745,7 @@ public:
 		r.Offset(-r.x1, -r.y1);
 
 		LPath e;
-		e.Rectangle(r.x1, r.y1, r.x2, r.y2);
+		e.Rectangle((float)r.x1, (float)r.y1, (float)r.x2, (float)r.y2);
 		static bool LastEnabled = true;			
 		FillPath(&e, &Mem, Back, State ? State->Value != 0 : false, State ? LastEnabled = State->Enabled : LastEnabled);
 		if (State && State->Value)

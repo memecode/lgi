@@ -124,7 +124,7 @@ void VcCommit::OnPaintColumn(LItem::ItemPaintCtx &Ctx, int i, LItemColumn *c)
 		return;
 	}
 
-	auto profile = GraphPaintProfile::Current;
+	auto profile = GraphPaintProfile::Current();
 	auto started = profile ? LMicroTime() : 0;
 	LListItem::OnPaintColumn(Ctx, i, c);
 	auto baseDone = profile ? LMicroTime() : 0;

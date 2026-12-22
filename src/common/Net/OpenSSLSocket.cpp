@@ -30,6 +30,8 @@
 #ifdef WINDOWS
 	#include <wincrypt.h>
 	#pragma comment(lib, "Crypt32.lib")
+	// wincrypt.h defines X509_NAME as a CryptoAPI constant, which clashes with OpenSSL's X509_NAME type
+	#undef X509_NAME
 #endif
 
 #define PATH_OFFSET					"../"

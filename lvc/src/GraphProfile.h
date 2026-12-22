@@ -31,22 +31,27 @@ inline void TraceGraph(const char *event, const char *folder, const char *format
 
 struct GraphPaintProfile
 {
-	inline static thread_local GraphPaintProfile *Current = nullptr;
+	static GraphPaintProfile *&Current()
+	{
+		static thread_local GraphPaintProfile *current = nullptr;
+		return current;
+	}
+
 	GraphPaintProfile *Previous;
 	LString Folder;
 	uint64_t Started;
 	uint64_t Base = 0, Setup = 0, Edges = 0, Nodes = 0, MaxRow = 0;
 	size_t Rows = 0, Positions = 0, Segments = 0, Curves = 0, NoVector = 0;
 
-	GraphPaintProfile() : Previous(Current), Started(GraphProfileTime())
+	GraphPaintProfile() : Previous(Current()), Started(GraphProfileTime())
 	{
 		if (GraphProfileEnabled())
-			Current = this;
+			Current() = this;
 	}
 
 	~GraphPaintProfile()
 	{
-		Current = Previous;
+		Current() = Previous;
 		if (!Rows)
 			return;
 
