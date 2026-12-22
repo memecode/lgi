@@ -82,7 +82,7 @@ static bool TestNonClientClip()
 		LScreenDC dc(context, 100, 50);
 		PaintView root(LColour(0, 0, 255), LRect(0, 0, 99, 49));
 		root.Trim = true;
-		auto bar = new PaintView(LColour(255, 0, 0), LRect(84, 0, 99, 49));
+		auto bar = new PaintView(LColour(255, 0, 0), LRect(85, 0, 99, 49));
 		if (bar->Attach(&root))
 		{
 			root.Paint(&dc);
@@ -103,7 +103,7 @@ static bool TestNonClientClip()
 		PaintView root(LColour(0, 0, 255), LRect(0, 0, 119, 99));
 		auto parent = new PaintView(LColour(0, 255, 0), LRect(10, 10, 59, 59));
 		parent->Trim = true;
-		auto bar = new PaintView(LColour(255, 0, 0), LRect(45, 0, 59, 49));
+		auto bar = new PaintView(LColour(255, 0, 0), LRect(35, 0, 49, 49));
 		if (parent->Attach(&root) && bar->Attach(parent))
 		{
 			root.Paint(&dc);
@@ -115,7 +115,7 @@ static bool TestNonClientClip()
 				return *(uint32_t *)(pixels + y * stride + x * 4);
 			};
 			ok &= pixel(20, 20) == 0xff00ff00 && // Green client area
-				  pixel(60, 20) == 0xffff0000;   // Red scroll bar strip
+				  pixel(50, 20) == 0xffff0000;   // Red scroll bar strip
 		}
 	}
 	Gtk::cairo_destroy(context);
