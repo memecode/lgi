@@ -2867,7 +2867,7 @@ void VcFolder::DiffRange(const char *FromRev, const char *ToRev)
 			p->Str = LString(FromRev) + ":" + ToRev;
 
 			LString a;
-			a.Printf("diff %s..%s", FromRev, ToRev);
+			a.Printf("diff%s %s..%s", DiffContextOption().Get(), FromRev, ToRev);
 			StartCmd(a, &VcFolder::ParseDiff, p);
 			break;
 		}
@@ -2918,11 +2918,11 @@ void VcFolder::Diff(VcFile *file)
 		{
 			LString a;
 			if (auto rev = file->GetRevision())
-				a.Printf("diff %s --", rev);
+				a.Printf("diff%s %s --", DiffContextOption().Get(), rev);
 			else if (file->GetGitIndexOnly())
-				a = "diff --cached --";
+				a.Printf("diff --cached%s --", DiffContextOption().Get());
 			else
-				a = "diff --";
+				a.Printf("diff%s --", DiffContextOption().Get());
 
 			d->Diff->Name(nullptr);
 			if (file->GetStatus() == VcFile::SUntracked)
@@ -2973,9 +2973,9 @@ void VcFolder::Diff(VcFile *file)
 
 			auto rev = file->GetRevision();
 			if (rev)
-				a.Printf("diff %s \"%s\"", rev, Fn);
+				a.Printf("diff%s %s \"%s\"", DiffContextOption().Get(), rev, Fn);
 			else
-				a.Printf("diff \"%s\"", Fn);
+				a.Printf("diff%s \"%s\"", DiffContextOption().Get(), Fn);
 			
 			StartCmd(a, &VcFolder::ParseDiff);
 			break;
@@ -6604,7 +6604,7 @@ bool VcFolder::ConflictDiff(VcFolder::TConflictInfo &info, LString rev, ParsePar
 		case VcGit:
 		{
 			LString args;
-			args.Printf("diff --ignore-cr-at-eol %s %s", info.base.Get(), rev.Get());
+			args.Printf("diff%s --ignore-cr-at-eol %s %s", DiffContextOption().Get(), info.base.Get(), rev.Get());
 
 			return StartCmd(args, nullptr, new ParseParams(std::move(callback)));
 		}
