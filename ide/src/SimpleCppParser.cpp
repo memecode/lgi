@@ -21,15 +21,6 @@ Known bugs:
 		Breaks the bracket counting. Causing the depth to get out of sync with capture...
 		Workaround: Move the brackets outside of the #define'd area if possible.
 
-	2) This syntax is wrongly assumed to be a structure:
-
-			struct netconn*
-			netconn_alloc(enum netconn_type t, netconn_callback callback)
-			{
-				...
-			}
-
-
 	Can't find these symbols:
 		do_recv (in api_msg.c)
 		process_apcp_msg (in ape-apcp.c)
@@ -93,7 +84,19 @@ bool ParseFunction(LRange &Return, LRange &Name, LRange &Args, const char *Defn)
 	const char *c, *Last = nullptr;
 	for (c = Defn; *c; c++)
 	{
-		if (*c == '(')
+		if (*c == '"' || *c == '\'')
+		{
+			auto delim = *c++;
+			while (*c && *c != delim)
+			{
+				if (*c == '\\' && c[1])
+					c++;
+				c++;
+			}
+			if (!*c)
+				return false;
+		}
+		else if (*c == '(')
 		{
 			if (Depth == 0)
 				Last = c;
@@ -111,7 +114,7 @@ bool ParseFunction(LRange &Return, LRange &Name, LRange &Args, const char *Defn)
 		}
 	}
 
-	if (!Last)
+	if (!Last || Depth)
 		return false;
 
 	Args.Start = Last - Defn;
@@ -213,6 +216,7 @@ struct CppContext
 	int ConditionalDepth = 0;
 	bool ConditionalFirst = true;
 	bool ConditionParsingErr = false;
+	int AlternateClassDepth = 0;
 
 	// Get the full class name, including parent classes
 	LString curClass()
@@ -307,7 +311,19 @@ struct CppContext
 		int equalsAtZero = 0;
 		for (auto s = def.Get(); *s; s++)
 		{
-			if (*s == '(')
+			if (*s == '"' || *s == '\'')
+			{
+				auto delim = *s++;
+				while (*s && *s != delim)
+				{
+					if (*s == '\\' && s[1])
+						s++;
+					s++;
+				}
+				if (!*s)
+					break;
+			}
+			else if (*s == '(')
 				roundDepth++;
 			else if (*s == ')')
 				roundDepth--;
@@ -347,9 +363,6 @@ struct CppContext
 
 	struct ClassInfo
 	{
-		bool isTemplate = false;
-		char16 *templateStart = nullptr;
-		char16 *templateEnd = nullptr;
 		char16 *typeName = nullptr; // 'struct', 'class' etc
 		char16 *className = nullptr;
 		char16 *colon = nullptr;
@@ -362,6 +375,43 @@ struct CppContext
 			return typeName && body && *body == '{' && name;
 		}
 	};
+
+	bool SkipTemplateParameters(char16 *&s)
+	{
+		auto n = s;
+		skipws(n);
+		if (*n != '<')
+			return false;
+		n++;
+		int angles = 1, parentheses = 0, brackets = 0;
+		while (auto t = LexCpp(n, LexStrdup))
+		{
+			if (Compare(t, "(", true))
+				parentheses++;
+			else if (Compare(t, ")", true) && parentheses)
+				parentheses--;
+			else if (Compare(t, "[", true))
+				brackets++;
+			else if (Compare(t, "]", true) && brackets)
+				brackets--;
+			else if (!parentheses && !brackets)
+			{
+				if (Compare(t, "<", true))
+					angles++;
+				else if (Compare(t, ">", true))
+					angles--;
+				else if (Compare(t, ">>", true))
+					angles -= 2;
+			}
+			DeleteArray(t);
+			if (angles <= 0)
+			{
+				SeekPtr(s, n, LineNum);
+				return true;
+			}
+		}
+		return false;
+	}
 
 	ClassInfo ParseClassDefn(char16 *&n)
 	{
@@ -391,42 +441,15 @@ struct CppContext
 				break;
 			}
 
+			startTok = n - Strlen(t);
+
 			// DEBUG_LOG("%s: t='%S' @ line %i\n", __func__, t, LineNum+1);
 
-			if (Compare(t, "template", true))
+			if (*t == '#')
 			{
-				c.isTemplate = true;
-				skipws(n);
-				if (*n == '<')
-				{
-					c.templateStart = n++;
-
-					// Parse over the template parameters
-					while ((t = LexCpp(n, LexStrdup)))
-					{
-						bool end = Compare(t, ">", true);
-						// DEBUG_LOG("%s: template tok '%S' end=%i.\n", __func__, t, end);
-						DeleteArray(t);
-						if (end)
-						{
-							c.templateEnd = n;
-							break;
-						}
-					}
-
-					// DEBUG_LOG("%s: template ended.\n", __func__);
-					if (!c.templateEnd)
-					{
-						// Error: no template end found...
-						DEBUG_LOG("%s: error: no template end found: %.32S\n", __func__, startTok);
-						break;
-					}
-				}
-				else
-				{
-					DEBUG_LOG("%s: error: no start template, n='%.20S'.\n", __func__, n);
-					break;
-				}
+				DeleteArray(t);
+				while (*n && *n != '\n')
+					n++;
 			}
 			else if (Compare(t, ";", true) ||
 					 Compare(t, "friend", true))
@@ -441,6 +464,7 @@ struct CppContext
 			}
 			else if (Compare(t, "=", true))
 			{
+				DeleteArray(t);
 				if (!c.body)
 				{
 					// Most likely a variable decl like:
@@ -449,9 +473,15 @@ struct CppContext
 					return ClassInfo();
 				}
 			}
+			else if (Compare(t, "(", true) && c.typeName && !c.colon && parts.Length() > 1)
+			{
+				DeleteArray(t);
+				return ClassInfo();
+			}
 			else if (Compare(t, "LgiClass", true) ||
 					 Compare(t, "ScribeClass", true) ||
-					 Compare(t, "FILE_SELECT_CLS", true))
+					 Compare(t, "FILE_SELECT_CLS", true) ||
+					 (c.typeName && Compare(t, "final", true)))
 			{
 				// Ignore these...
 				DeleteArray(t);
@@ -460,6 +490,7 @@ struct CppContext
 					 Compare(t, "struct", true))
 			{
 				c.typeName = startTok;
+				DeleteArray(t);
 			}
 			else if (Compare(t, "{", true))
 			{
@@ -474,7 +505,10 @@ struct CppContext
 			}
 			else if (c.typeName && !c.colon)
 			{
+				if (!c.className)
+					c.className = startTok;
 				parts.Add(t);
+				DeleteArray(t);
 			}
 			else
 			{
@@ -488,6 +522,8 @@ struct CppContext
 	bool Parse(char16 *Cpp, LArray<DefnInfo> &Defns, LError &err)
 	{	
 		char16 *s = Cpp;
+		char16 *lastConstEnd = nullptr;
+		char16 *lastTemplateEnd = nullptr;
 		LastDecl = s;
 
 		#ifdef DEBUG_FILE
@@ -584,7 +620,7 @@ struct CppContext
 					(
 						((End - s) == 4 && !Strncmp(L"else", s, End - s))
 						||
-						((End - s) == 7 && !Strncmp(L"else if", s, 7))
+						((End - s) == 4 && !Strncmp(L"elif", s, 4))
 					)
 					{
 						if (ConditionalDepth <= 0 &&
@@ -644,7 +680,7 @@ struct CppContext
 					while (*s)
 					{
 						if (*s == Delim) { s++; break; }
-						if (*s == '\\') s++;
+						if (*s == '\\' && s[1]) s++;
 						if (*s == '\n') LineNum++;
 						s++;
 					}
@@ -653,9 +689,13 @@ struct CppContext
 				case '{':
 				{
 					s++;
-					if (ConditionalFirst)
+					if (ConditionalFirst || AlternateClassDepth)
+					{
 						Scopes.Add({DefnScope, LineNum, s});
-					// FnEmit = false;
+						if (AlternateClassDepth)
+							AlternateClassDepth++;
+					}
+					FnEmit = true;
 					LastDecl = s;
 					#ifdef DEBUG_FILE
 					if (Debug)
@@ -667,19 +707,25 @@ struct CppContext
 				{
 					s++;
 
-					if (ConditionalFirst)
+					if (ConditionalFirst || AlternateClassDepth)
 					{
 						if (Scopes.Length() > 0)
 						{
-							auto s = lastScope();
+							auto scope = Scopes.Last();
+							auto s = scope.type;
 							popScope();
+							if (AlternateClassDepth)
+								AlternateClassDepth--;
 							if (s == DefnNameSpace)
 							{
-								auto ns = ClassNames.PopLast();
+								if (scope.name)
+								{
+									auto ns = ClassNames.PopLast();
 								#ifdef DEBUG_FILE
-								if (Debug)
-									LgiTrace("%s:%i - popping namespace '%s' @ line %i\n", _FL, ns.Get(), LineNum);
+									if (Debug)
+										LgiTrace("%s:%i - popping namespace '%s' @ line %i\n", _FL, ns.Get(), LineNum);
 								#endif
+								}
 							}
 							else
 							{
@@ -699,7 +745,7 @@ struct CppContext
 						if (IsAlpha(*s)) // typedef'd enum?
 						{
 							LAutoWString t(LexCpp(s, LexStrdup));
-							if (t)
+							if (t && EmitDefn(DefnEnum))
 								Defns.New().Set(DefnEnum, FileName, t.Get(), LineNum);
 						}
 
@@ -709,6 +755,7 @@ struct CppContext
 				}
 				case ';':
 				{
+					FnEmit = true;
 					LastDecl = ++s;
 				
 					/*
@@ -774,14 +821,24 @@ struct CppContext
 					auto context = lastScope();
 					if (context != DefnScope &&
 						context != DefnFunc &&
-						// !FnEmit &&
+						FnEmit &&
 						LastDecl &&
-						ConditionalFirst)
+						(ConditionalFirst || AlternateClassDepth))
 					{
 						// function?
 					
 						// find start:
 						char16 *Start = LastDecl;
+						if (lastTemplateEnd && Start <= lastTemplateEnd && lastTemplateEnd < s)
+						{
+							// Parentheses or assignments in template defaults are not function arguments.
+							for (auto p = Start; p < lastTemplateEnd; p++)
+								if (*p == '(' || *p == '=')
+								{
+									Start = lastTemplateEnd;
+									break;
+								}
+						}
 						skipws(Start);
 						if (Strnstr(Start, L"__attribute__", s - Start))
 							break;
@@ -797,6 +854,27 @@ struct CppContext
 								if (auto nl = Strchr(End, '\n'))
 									End = nl;
 								else
+									break;
+							}
+							else if (End[0] == '/' && End[1] == '*')
+							{
+								End += 2;
+								while (*End && !(End[0] == '*' && End[1] == '/'))
+									End++;
+								if (!*End)
+									break;
+								End++;
+							}
+							else if (*End == '"' || *End == '\'')
+							{
+								auto delim = *End++;
+								while (*End && *End != delim)
+								{
+									if (*End == '\\' && End[1])
+										End++;
+									End++;
+								}
+								if (!*End)
 									break;
 							}
 							else if (*End == '(')
@@ -840,6 +918,17 @@ struct CppContext
 										In = Strchr(In, '\n');
 										if (!In)
 											break;
+									}
+									else if (In[0] == '/' && In[1] == '*')
+									{
+										In += 2;
+										while (*In && !(In[0] == '*' && In[1] == '/'))
+											In++;
+										if (*In)
+											In += 2;
+										skipws(In);
+										if (Out > Buf.Get() && Out[-1] != ' ')
+											*Out++ = ' ';
 									}
 									else
 									{
@@ -907,8 +996,23 @@ struct CppContext
 								)
 									Defns.New().Set(Type, FileName, Buf, LineNum);
 
+								bool onlyWhitespace = true;
 								while (*End && !strchr(";:{#", *End))
+								{
+									if (*End == '\n' && onlyWhitespace)
+									{
+										auto next = End + 1;
+										skipws(next);
+										if ((Compare(next, "class", false) && !IsValidVariableChar(next[5])) ||
+											(Compare(next, "struct", false) && !IsValidVariableChar(next[6])) ||
+											(Compare(next, "template", false) && !IsValidVariableChar(next[8])) ||
+											(Compare(next, "namespace", false) && !IsValidVariableChar(next[9])))
+											break;
+									}
+									if (!iswhite(*End))
+										onlyWhitespace = false;
 									End++;
+								}
 
 								SeekPtr(s, End, LineNum);
 
@@ -924,8 +1028,13 @@ struct CppContext
 										// Has a function implementation, so consume the starting bracket and
 										// emit a new function scope...
 										Scopes.Add({DefnFunc, LineNum, s++});
+										if (AlternateClassDepth)
+											AlternateClassDepth++;
 										break;
 									}
+									case ':':
+										FnEmit = false;
+										break;
 									default:
 									{
 										break;
@@ -961,12 +1070,17 @@ struct CppContext
 					
 						auto TokLen = s - Start;
 						
-						if (TokLen == 9 && Compare(Start, "namespace", false))
+						if (TokLen == 8 && Compare(Start, "template", false))
+						{
+							if (SkipTemplateParameters(s))
+								lastTemplateEnd = s;
+						}
+						else if (TokLen == 9 && Compare(Start, "namespace", false))
 						{
 							// Is this a reference or the start of a block?
 							LAutoWString t;
 							LString::Array nsNames;
-							while (t.Reset(LexCpp(s, LexStrdup)))
+							while (t.Reset(LexCpp(s, LexStrdup, nullptr, &LineNum)))
 							{
 								// printf("%s:%i - ns tok='%S'\n", _FL, t.Get());
 								if (Compare(t.Get(), ";", true))
@@ -987,12 +1101,14 @@ struct CppContext
 							
 							LastDecl = s;
 							
-							if (nsNames.Length())
+							if (s[-1] == '{')
 							{
 								auto nsName = LString("").Join(nsNames);
-								LAssert(nsName.Length() > 0);
 								Scopes.Add( {DefnNameSpace, LineNum, Start, nsName } );
-								ClassNames.Add(nsName);
+								if (AlternateClassDepth)
+									AlternateClassDepth++;
+								if (nsName)
+									ClassNames.Add(nsName);
 
 								DEBUG_LOG("%s:%i - namespace defn: %s, scopes=%s @ line %i\n",
 										_FL, nsName.Get(), curScope().Get(), LineNum);
@@ -1008,6 +1124,8 @@ struct CppContext
 								if (*s == '{')
 								{
 									Scopes.Add({DefnExternC, LineNum, Start});
+									if (AlternateClassDepth)
+										AlternateClassDepth++;
 									s++;
 								}
 							}
@@ -1016,13 +1134,19 @@ struct CppContext
 									(TokLen == 9 && Compare(Start, "constexpr", false)) )
 						{
 							// const/constexpr
-							skipws(s);
+							defnskipws(s);
 
 							auto n = s;
 							LArray<char16*> parts;
 							ssize_t equals = -1;
-							while (auto t = LexCpp(n, LexStrdup))
+							while (EmitDefn(DefnVariable) &&
+								   lastScope() != DefnFunc &&
+								   lastScope() != DefnScope &&
+								   (!lastConstEnd || Start >= lastConstEnd))
 							{
+								auto t = LexCpp(n, LexStrdup);
+								if (!t)
+									break;
 								if (!Stricmp(t, L";"))
 								{
 									DeleteArray(t);
@@ -1036,6 +1160,7 @@ struct CppContext
 
 							if (equals > 0 && parts.Length() > 0)
 							{
+								lastConstEnd = n;
 								auto var = parts[equals-1];
 
 								if (ClassNames.Length())
@@ -1185,12 +1310,18 @@ struct CppContext
 							
 							{
 								// Check if this is really a class/struct definition or just a reference
-								char16 *next = LastDecl;
+								char16 *next = Start;
 								auto classDef = ParseClassDefn(next);
 								if (classDef)
 								{
 									// Full definition
-									Scopes.Add( { DefnClass, LineNum, s, classDef.name } );
+									auto classLine = LineNum;
+									auto linePtr = s;
+									if (classDef.className && linePtr < classDef.className)
+										SeekPtr(linePtr, classDef.className, classLine);
+									Scopes.Add( { DefnClass, classLine, s, classDef.name } );
+									if (!ConditionalFirst || AlternateClassDepth)
+										AlternateClassDepth++;
 
 									DEBUG_LOG("%s:%i - CLASS/STRUCT defn: Scopes=%s @ line %i\n",
 											_FL, curScope().Get(), LineNum);
@@ -1199,7 +1330,7 @@ struct CppContext
 								
 									if (EmitDefn(DefnClass))
 									{
-										Defns.New().Set(DefnClass, FileName, curClass(), LineNum);
+										Defns.New().Set(DefnClass, FileName, curClass(), classLine);
 									}
 
 									if (s < classDef.body)
@@ -1244,7 +1375,8 @@ struct CppContext
 									{
 										auto iName = StartRd > 0 && EndRd > StartRd ? StartRd - 1 : a.Length() - 1;
 										auto sName = a[iName];
-										Defns.New().Set(DefnTypedef, FileName, sName, LineNum);
+										if (EmitDefn(DefnTypedef))
+											Defns.New().Set(DefnTypedef, FileName, sName, LineNum);
 										a.DeleteArrays();
 									}
 								}
@@ -1283,6 +1415,8 @@ struct CppContext
 								{
 									// start scope..
 									Scopes.Add({DefnEnum, LineNum, s});
+									if (AlternateClassDepth)
+										AlternateClassDepth++;
 									break;
 								}
 								else if (IsAlpha(*t.Get()))
@@ -1299,14 +1433,15 @@ struct CppContext
 							}
 
 							auto name = LString("").Join(names);
-							if (name.Length() > 0) // if the enum has no name... ignore...
+							if (name.Length() > 0 && EmitDefn(DefnEnum))
 								Defns.New().Set(DefnEnum, FileName, name, nameLine);
 						}
 						else if (IsEnum)
 						{
 							char16 r = *s;
 							*s = 0;
-							Defns.New().Set(DefnEnumValue, FileName, Start, LineNum);
+							if (EmitDefn(DefnEnumValue))
+								Defns.New().Set(DefnEnumValue, FileName, Start, LineNum);
 							*s = r;
 							defnskipws(s);
 							if (*s == '=')

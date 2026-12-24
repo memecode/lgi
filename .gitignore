@@ -9,6 +9,8 @@ src/linux/CrashHandler/crash-*
 *.matthew
 inline_*.bmp
 *.log
+*.asm
+*.out
 .DS_Store
 DerivedData
 xcuserdata

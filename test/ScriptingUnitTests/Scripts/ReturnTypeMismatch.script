@@ -1,0 +1,18 @@
+DebuggerEnabled(false);
+
+// Returning a double into an int-typed caller slot must fail before overwriting it.
+x = 0;
+
+function ReturnsInt()
+{
+	return 1;
+}
+
+function ReturnsDouble()
+{
+	return 1.5;
+}
+
+x = ReturnsInt();
+x = ReturnsDouble();
+return true;

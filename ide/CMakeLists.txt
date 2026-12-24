@@ -193,3 +193,17 @@ target_include_directories (LgiIde PUBLIC
 							${OPENSSL_INCLUDE_DIR})
 
 set_target_properties(LgiIde PROPERTIES EXCLUDE_FROM_ALL TRUE)
+
+add_executable(cpp-parser-harness EXCLUDE_FROM_ALL
+	tests/CppParserHarness.cpp
+	src/SimpleCppParser.cpp
+	${LGI_DIR}/src/common/Coding/LexCpp.cpp)
+target_include_directories(cpp-parser-harness PRIVATE src)
+target_link_libraries(cpp-parser-harness PRIVATE lgi)
+
+add_executable(cpp-parser-tests EXCLUDE_FROM_ALL
+	tests/CppParserTests.cpp
+	src/SimpleCppParser.cpp
+	${LGI_DIR}/src/common/Coding/LexCpp.cpp)
+target_include_directories(cpp-parser-tests PRIVATE src)
+target_link_libraries(cpp-parser-tests PRIVATE lgi)
