@@ -1059,7 +1059,11 @@ class LNewFlow
 					for (auto cellElement: child->Children)
 					{
 						auto cell = Child(cellElement);
-						if (cell && KindOf(cell) == KCell)
+						if (!cell)
+							continue;
+						auto ck = KindOf(cell);
+						if (ck == KCell ||
+							(ck == KBlock && cell->Tag && cell->TagId != CONTENT))
 							addCell(row, cell);
 					}
 					g.Rows.push_back(std::move(row));
