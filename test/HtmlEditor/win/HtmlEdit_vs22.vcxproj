@@ -295,6 +295,7 @@
     <ClCompile Include="..\..\..\src\common\Widgets\richText2\DivBlock.cpp" />
     <ClCompile Include="..\..\..\src\common\Widgets\richText2\RichTextEdit.cpp" />
     <ClCompile Include="..\..\..\src\common\Widgets\richText2\RichTextEditPriv.cpp" />
+    <ClCompile Include="..\..\..\src\common\Widgets\richText2\TableBlock.cpp" />
     <ClCompile Include="..\..\..\src\common\Widgets\richText2\TextBlock.cpp" />
     <ClCompile Include="..\..\..\src\win\Lgi\SpellCheckWindows.cpp" />
     <ClCompile Include="..\src\Rich.cpp" />

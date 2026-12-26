@@ -147,6 +147,7 @@ public:
 	_(LK_PAGEUP, VK_PRIOR) \
 	_(LK_PAGEDOWN, VK_NEXT) \
 	_(LK_BACKSPACE, VK_BACK) \
+	\
 	_(LK_F1, VK_F1) \
 	_(LK_F2, VK_F2) \
 	_(LK_F3, VK_F3) \
@@ -159,10 +160,12 @@ public:
 	_(LK_F10, VK_F10) \
 	_(LK_F11, VK_F11) \
 	_(LK_F12, VK_F12) \
+	\
 	_(LK_LEFT, VK_LEFT) \
 	_(LK_RIGHT, VK_RIGHT) \
 	_(LK_UP, VK_UP) \
 	_(LK_DOWN, VK_DOWN) \
+	\
 	_(LK_HOME, VK_HOME) \
 	_(LK_END, VK_END) \
 	_(LK_INSERT, VK_INSERT) \
@@ -170,6 +173,47 @@ public:
 	_(LK_ALT, VK_MENU) \
 	_(LK_CTRL, VK_CONTROL) \
 	_(LK_DECIMAL, VK_DECIMAL) \
+	_(LK_HELP, VK_HELP) \
+	_(LK_PRINT, VK_PRINT) \
+	_(LK_SELECT, VK_SELECT) \
+	\
+	_(LK_0, 0x30) \
+	_(LK_1, 0x31) \
+	_(LK_2, 0x32) \
+	_(LK_3, 0x33) \
+	_(LK_4, 0x34) \
+	_(LK_5, 0x35) \
+	_(LK_6, 0x36) \
+	_(LK_7, 0x37) \
+	_(LK_8, 0x38) \
+	_(LK_9, 0x39) \
+	\
+	_(LK_a, 0x41) \
+	_(LK_b, 0x42) \
+	_(LK_c, 0x43) \
+	_(LK_d, 0x44) \
+	_(LK_e, 0x45) \
+	_(LK_f, 0x46) \
+	_(LK_g, 0x47) \
+	_(LK_h, 0x48) \
+	_(LK_i, 0x49) \
+	_(LK_j, 0x4A) \
+	_(LK_k, 0x4B) \
+	_(LK_l, 0x4C) \
+	_(LK_m, 0x4D) \
+	_(LK_n, 0x4E) \
+	_(LK_o, 0x4F) \
+	_(LK_p, 0x50) \
+	_(LK_q, 0x51) \
+	_(LK_r, 0x52) \
+	_(LK_s, 0x53) \
+	_(LK_t, 0x54) \
+	_(LK_u, 0x55) \
+	_(LK_v, 0x56) \
+	_(LK_w, 0x57) \
+	_(LK_x, 0x58) \
+	_(LK_y, 0x59) \
+	_(LK_z, 0x5A) \
 	\
 	_(LK_COMMA, VK_OEM_COMMA)		/* , . */ \
 	_(LK_MINUS, VK_OEM_MINUS)		/* - _ */ \

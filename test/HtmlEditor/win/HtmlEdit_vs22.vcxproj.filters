@@ -116,6 +116,9 @@
     <ClCompile Include="..\..\..\src\common\Widgets\richText2\TextBlock.cpp">
       <Filter>Controls\Rte2</Filter>
     </ClCompile>
+    <ClCompile Include="..\..\..\src\common\Widgets\richText2\TableBlock.cpp">
+      <Filter>Controls\Rte2</Filter>
+    </ClCompile>
   </ItemGroup>
   <ItemGroup>
     <ClInclude Include="..\..\..\include\common\Emoji.h">

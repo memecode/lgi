@@ -133,7 +133,7 @@ char16 *LHtmlParser::DecodeEntities(const char *s, ssize_t len)
 							*p++ = *i++;
 						}
 						*p++ = 0;
-						Ch = Atoi(n, 16);
+						Ch = static_cast<char16>(Atoi(n, 16));
 					}
 					else
 					{
@@ -143,7 +143,7 @@ char16 *LHtmlParser::DecodeEntities(const char *s, ssize_t len)
 							*p++ = *i++;
 						}
 						*p++ = 0;
-						Ch = Atoi(n);
+						Ch = static_cast<char16>(Atoi(n));
 					}
 					
 					if (Ch)
@@ -1231,7 +1231,7 @@ char *LHtmlParser::ParseHtml(LHtmlElement *Elem, char *Doc, int Depth, bool InPr
 						{
 							// After the <iframe> tag is closed, remove the 
 							// child which contains the "no iframe" inline content
-							while (Elem->Children.Length() > IFrameFallbackStart)
+							while (Elem->Children.Length() > static_cast<size_t>(IFrameFallbackStart))
 							{
 								LHtmlElement *Last = Elem->Children.Last();
 								Last->Detach();
@@ -1467,7 +1467,7 @@ char16 *LHtmlParser::CleanText(const char *s, ssize_t Len, bool ConversionAllowe
 									*p++ = (char)*i++;
 								}
 								*p = 0;
-								Ch = Atoi(n, 16);
+								Ch = static_cast<uint32_t>(Atoi(n, 16));
 							}
 							else
 							{
@@ -1477,7 +1477,7 @@ char16 *LHtmlParser::CleanText(const char *s, ssize_t Len, bool ConversionAllowe
 									*p++ = (char)*i++;
 								}
 								*p = 0;
-								Ch = Atoi(n);
+								Ch = static_cast<uint32_t>(Atoi(n));
 							}
 							
 							if (Ch)
